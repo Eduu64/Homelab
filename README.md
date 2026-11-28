@@ -1,1 +1,17 @@
-# Homelab
+# Homelab — actualización integrada (candidata a pruebas)
+
+No ejecutar en producción sin copia de datos. Docker no está disponible en el entorno de preparación. Mantén el nombre de proyecto Compose que ya utilizabas (`docker compose ls`), y las carpetas existentes. No uses down -v ni borres volúmenes. Si usabas un nombre de proyecto explícito, conserva COMPOSE_PROJECT_NAME. Si tienes un proxy Homelab anterior, detén ese proxy antes de iniciar el nuevo, sin eliminar certificados.
+
+## 1. En el ordenador personal
+Extrae el paquete. En Homelab, ejecuta `chmod +x *.sh; ./pki.sh init; ./pki.sh issue` con Docker. Si ya tienes CA, copia private-pki y tls existentes a esta carpeta y omite init; usa issue si faltan certificados. Guarda private-pki cifrado y fuera del servidor. Transfiere Homelab sin private-pki, incluyendo tls, mediante SFTP. Instala tls/root-ca.crt en el almacén raíz de confianza de cada cliente.
+
+## 2. En el servidor
+Copia los archivos de cada carpeta sobre el repositorio existente (sin borrar .git, .env, data, library, annotations ni volúmenes). Revisa git diff antes de confirmar. Conserva las variables de Discord. En Boletines, revisa ADMIN_TOKEN y SALIDA_EXTRA; los dominios adicionales deben figurar también en permitidos como regex exactas. El modo reforzado pasa a ser el predeterminado. Las carpetas antiguas de proxy quedan como referencia, no se ejecutan. No publiques puertos a Internet. Comprueba que 443 está libre y limita el acceso a tu LAN mediante el firewall del host (Docker puede saltarse reglas UFW normales).
+
+Desde Homelab: `chmod +x *.sh; ./networks.sh; ./build-shared.sh`. Las redes internas 10.213.111–114.0/24 deben estar libres; si colisionan, cambia redes y Allow de Tinyproxy de forma coordinada. Desde cada repositorio, uno por uno, `docker compose config --quiet && docker compose up -d --build --remove-orphans`. Si antes usabas -f docker-compose.reforzado.yml en Boletines, usa el mismo nombre de proyecto; ambas configuraciones nuevas son equivalentes. No uses --remove-orphans si compartes nombre de proyecto con otros stacks. Revisa `docker compose ps` y `docker compose logs --tail=50`. Después en Homelab `./install.sh; ./doctor.sh; ./dns-info.sh`.
+
+## 3. DNS y pruebas
+Configura los cinco nombres home, monitor, quizes, drive, boletines bajo home.arpa en tu router. Usa alias al nombre DHCP si el router lo admite; de lo contrario actualiza los registros A cuando Discord avise. Certificados y redes internas no cambian. Prueba cada HTTPS desde un cliente que confíe en la CA. Verifica una subida PDF, un test, los avisos Discord y la ingesta real de Boletines. El panel Monitor es de solo lectura y el LED representa frescura de datos, no medición física. El acceso HTTPS no implica autenticación: solo LAN de confianza. Monitor conserva acceso privilegiado al host y socket Docker del original; no se ha eliminado ese riesgo.
+
+## 4. Mantenimiento
+`./update.sh all` hace git pull y reconstruye secuencialmente; requiere repositorios hermanos con cambios ya publicados y sin cambios locales rastreados. No hace rollback ni backup. `./pki.sh renew` en el PC, copiar tls y `./reload.sh` en servidor. Certificados de 365 días, renovación cuando quedan 30. No hay renovación desatendida. Se añade un PNG de barras al informe periódico de Discord (DISCORD_CHART=0 para desactivarlo), sin persistencia; el envío real no se ha probado. No se ha añadido edición web de ajustes. Los tests de proxy antiguos de Boletines describen Squid y requieren adaptación. No se ha verificado consumo real ni Docker.

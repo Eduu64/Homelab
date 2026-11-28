@@ -1,0 +1,30 @@
+# Ejemplo de integración: adaptar el servicio app y sus redes existentes.
+services:
+  app:
+    environment:
+      HTTPS_PROXY: http://egress:8888
+      HTTP_PROXY: http://egress:8888
+      NO_PROXY: localhost,127.0.0.1
+    networks: [private]
+  egress:
+    image: homelab/tinyproxy:1
+    restart: unless-stopped
+    networks: [private, outbound]
+    volumes:
+      - ./proxy/project.conf:/etc/tinyproxy/project.conf:ro
+      - ./proxy/domains.txt:/etc/tinyproxy/domains.txt:ro
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    read_only: true
+    tmpfs: [/tmp]
+    mem_limit: 32m
+    pids_limit: 32
+    logging:
+      driver: json-file
+      options: {max-size: '1m', max-file: '2'}
+networks:
+  private:
+    internal: true
+    ipam:
+      config: [{subnet: 172.30.50.0/24}]
+  outbound: {}

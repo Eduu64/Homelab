@@ -1,0 +1,39 @@
+services:
+  proxy:
+    image: nginx:stable-alpine
+    restart: unless-stopped
+    ports:
+    - 0.0.0.0:443:443
+    volumes:
+    - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    - ./nginx/generated:/etc/nginx/conf.d:ro
+    - ./tls:/etc/nginx/tls:ro
+    - ./portal:/srv/portal:ro
+    mem_limit: 64m
+    pids_limit: 32
+    security_opt:
+    - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: 1m
+        max-file: '2'
+    networks:
+    - default
+    - monitor
+    - quizes
+    - drive
+    - boletines
+networks:
+  monitor:
+    external: true
+    name: homelab_monitor
+  quizes:
+    external: true
+    name: homelab_quizes
+  drive:
+    external: true
+    name: homelab_drive
+  boletines:
+    external: true
+    name: homelab_boletines

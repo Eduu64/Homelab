@@ -1,0 +1,15 @@
+Port 8888
+Listen 0.0.0.0
+Timeout 60
+LogLevel Warning
+LogFile "/dev/stdout"
+PidFile "/tmp/tinyproxy.pid"
+MaxClients 8
+StartServers 1
+MinSpareServers 1
+MaxSpareServers 2
+ConnectPort 443
+# Sustituir por la subred privada real del proyecto.
+Allow 172.30.50.0/24
+Filter "/etc/tinyproxy/domains.txt"
+FilterDefaultDeny Yes
