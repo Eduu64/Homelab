@@ -1,9 +1,10 @@
 #!/bin/sh
 set -eu
-# Selección de interfaz mediante ruta; no envía paquetes.
-ipv4=$(ip -4 route get 1.1.1.1 | awk '{for(i=1;i<NF;i++) if($i=="src") {print $(i+1);exit}}')
-[ -n "$ipv4" ] || { echo 'No se encontró IP LAN'; exit 1; }
-printf 'IP detectada: %s\nHostname: %s\n' "$ipv4" "$(hostname)"
-printf '\nRegistros A para router o línea hosts (no modifica DNS):\n'
-for name in home monitor quizes drive boletines; do printf '%s %s.home.arpa\n' "$ipv4" "$name"; done
-printf '\nSi hay varias interfaces, comprueba la IP con ip -br addr.\n'
+ipv4=${HOMELAB_LAN_IP:-192.168.1.94}
+printf 'HTTP en la LAN, sin DNS ni CA\n'
+for entry in Panel:80 Monitor:8088 QUIZES:8080 Drive-PDF:8090 Boletines:3000; do
+ name=${entry%:*}
+ port=${entry#*:}
+ if [ "$port" = 80 ]; then port=''; else port=:$port; fi
+ printf '  %s  http://%s%s/\n' "$name" "$ipv4" "$port"
+done
