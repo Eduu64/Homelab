@@ -4,7 +4,7 @@ body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 85% 0%,#172
 main{max-width:1160px;margin:auto;padding:0 clamp(18px,5vw,64px) 64px}
 header,.wordmark,header p{display:flex;align-items:center}
 header{min-height:84px;border-bottom:1px solid #304058;justify-content:space-between;gap:16px}
-.wordmark{gap:12px}.wordmark i{width:34px;height:34px;border-radius:10px;background:repeating-linear-gradient(0deg,#8cb9ff 0 4px,transparent 4px 10px) center/18px 24px no-repeat,#243d60}
+.wordmark{gap:12px}
 h1{font-size:1.35rem;letter-spacing:-.04em}header p{gap:10px;color:#b6c7dc;font-size:.88rem}
 header strong{font:600 .82rem ui-monospace,monospace;background:#1a2a3f;border:1px solid #354963;border-radius:8px;padding:6px 10px}
 h2{margin:52px 0 22px;font-size:clamp(2rem,5vw,3.6rem);letter-spacing:-.055em;line-height:1.1}
