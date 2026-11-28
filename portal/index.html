@@ -5,18 +5,17 @@
 <title>Homelab</title>
 <link rel="stylesheet" href="/portal.css">
 <main>
-<header><h1>Homelab</h1><p>Servidor local <strong id="host"></strong></p></header>
+<header><div class="wordmark"><i aria-hidden="true"></i><h1>Homelab</h1></div><p><span>Servidor local</span><strong id="host"></strong></p></header>
 <h2 id="aplicaciones">Aplicaciones</h2>
 <nav class="services" aria-labelledby="aplicaciones">
-<a class="service" data-port="8080" href="http://192.168.1.94:8080/"><strong>QUIZES</strong><span>Tests y sesiones de estudio</span><b aria-hidden="true">↗</b></a>
-<a class="service" data-port="8090" href="http://192.168.1.94:8090/"><strong>Drive-PDF</strong><span>Biblioteca de documentos y anotaciones</span><b aria-hidden="true">↗</b></a>
-<a class="service" data-port="3000" href="http://192.168.1.94:3000/"><strong>Boletines</strong><span>Convocatorias de empleo público y alertas</span><b aria-hidden="true">↗</b></a>
+<a class="service quiz" data-port="8080" href="http://192.168.1.94:8080/"><div class="art" aria-hidden="true"><i></i><i></i><i></i></div><strong>QUIZES</strong><span>Tests y sesiones de estudio</span><b aria-hidden="true">↗</b></a>
+<a class="service drive" data-port="8090" href="http://192.168.1.94:8090/"><div class="art" aria-hidden="true"><i></i><i></i><i></i></div><strong>Drive-PDF</strong><span>Biblioteca de documentos y anotaciones</span><b aria-hidden="true">↗</b></a>
+<a class="service news" data-port="3000" href="http://192.168.1.94:3000/"><div class="art" aria-hidden="true"><i></i><i></i><i></i></div><strong>Boletines</strong><span>Convocatorias de empleo público y alertas</span><b aria-hidden="true">↗</b></a>
 </nav>
 <h2 id="sistema">Sistema</h2>
 <nav class="services" aria-labelledby="sistema">
-<a class="service" data-port="8088" href="http://192.168.1.94:8088/"><strong>Monitor</strong><span>Estado del servidor, contenedores y conexiones SSH</span><b aria-hidden="true">↗</b></a>
+<a class="service monitor" data-port="8088" href="http://192.168.1.94:8088/"><div class="art" aria-hidden="true"><i></i><i></i><i></i></div><strong>Monitor</strong><span>Estado del servidor, contenedores y conexiones SSH</span><b aria-hidden="true">↗</b></a>
 </nav>
-<footer>HTTP sin cifrado. Usa el panel en tu red local de confianza.</footer>
 </main>
 <script src="/servicios.js" defer></script>
 </html>
