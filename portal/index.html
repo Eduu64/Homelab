@@ -3,26 +3,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Homelab</title>
-<style>
-:root{color-scheme:dark;--bg:#101418;--surface:#191f24;--line:#343f46;--ink:#f2f6f5;--muted:#b4c1c4;--accent:#8ae8ca}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.5 system-ui,sans-serif}main{max-width:1050px;margin:auto;padding:clamp(1.25rem,6vw,5rem)}header{padding:0 0 2rem;border-bottom:1px solid var(--line);margin-bottom:2rem}h1{font-size:clamp(2.6rem,8vw,5rem);letter-spacing:-.07em;line-height:1;margin:0 0 .75rem}header p,footer{color:var(--muted)}h2{font-size:1.2rem;margin:0 0 1rem}.services{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}.service{display:grid;grid-template-columns:1fr auto;gap:.2rem 1rem;align-content:start;min-height:8.5rem;background:var(--surface);padding:1.4rem;border:1px solid var(--line);border-radius:1rem;color:inherit;text-decoration:none}.service:hover,.service:focus-visible{border-color:var(--accent);outline-offset:4px}.service strong{font-size:1.35rem}.service span{grid-column:1;color:var(--muted)}.service b{grid-column:2;grid-row:1;color:var(--accent);font-weight:500;font-size:1.3rem}footer{margin-top:2rem;font-size:.9rem}@media(max-width:580px){.services{grid-template-columns:1fr}.service{min-height:5.5rem}}
-</style>
+<link rel="stylesheet" href="/portal.css">
 <main>
 <header><h1>Homelab</h1><p>Servidor local <strong id="host"></strong></p></header>
-<h2>Servicios</h2>
-<nav class="services" aria-label="Servicios de Homelab">
-<a class="service" data-port="8088" href="http://192.168.1.94:8088/"><strong>Monitor</strong><span>Estado del servidor, contenedores y conexiones SSH</span><b aria-hidden="true">↗</b></a>
+<h2 id="aplicaciones">Aplicaciones</h2>
+<nav class="services" aria-labelledby="aplicaciones">
 <a class="service" data-port="8080" href="http://192.168.1.94:8080/"><strong>QUIZES</strong><span>Tests y sesiones de estudio</span><b aria-hidden="true">↗</b></a>
 <a class="service" data-port="8090" href="http://192.168.1.94:8090/"><strong>Drive-PDF</strong><span>Biblioteca de documentos y anotaciones</span><b aria-hidden="true">↗</b></a>
 <a class="service" data-port="3000" href="http://192.168.1.94:3000/"><strong>Boletines</strong><span>Convocatorias de empleo público y alertas</span><b aria-hidden="true">↗</b></a>
 </nav>
+<h2 id="sistema">Sistema</h2>
+<nav class="services" aria-labelledby="sistema">
+<a class="service" data-port="8088" href="http://192.168.1.94:8088/"><strong>Monitor</strong><span>Estado del servidor, contenedores y conexiones SSH</span><b aria-hidden="true">↗</b></a>
+</nav>
 <footer>HTTP sin cifrado. Usa el panel en tu red local de confianza.</footer>
 </main>
-<script>
-const hostname = location.hostname || '192.168.1.94';
-document.querySelector('#host').textContent = hostname;
-for (const link of document.querySelectorAll('a[data-port]')) {
-  link.href = 'http://' + hostname + ':' + link.dataset.port + '/';
-}
-</script>
+<script src="/servicios.js" defer></script>
 </html>
