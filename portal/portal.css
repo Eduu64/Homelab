@@ -30,3 +30,6 @@ nav[aria-labelledby=sistema]{display:block}.monitor{display:grid;grid-template-c
 .latex .art i{width:60px;height:62px;left:10px;top:18px;transform:rotate(-7deg);display:grid;place-items:center}
 .latex .art i::after{content:"TeX";font-weight:750;font-size:1.1rem}
 @media(min-width:880px){nav[aria-labelledby=aplicaciones]{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* Homelab visual system */
+body{background:#0b111c;color:#edf3ff}main{max-width:1280px} .services{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}.service{background:#151e2c;border:1px solid #2c394c;border-radius:12px;transition:border-color .15s,background .15s}.service:hover{background:#1b293b;border-color:#7895bd}.service:focus-visible{outline:3px solid #bba4ff;outline-offset:3px}header{border-bottom:1px solid #2c394c;padding-bottom:20px}h2{letter-spacing:.02em}@media(prefers-reduced-motion:reduce){.service{transition:none}}
