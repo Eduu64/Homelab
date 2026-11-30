@@ -1,0 +1,11 @@
+name: Homelab configuration
+on: [push, pull_request]
+permissions: {contents: read}
+jobs:
+  config:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash -n backup.sh actualizar-homelab.sh
+      - run: sh -n networks.sh install.sh update.sh doctor.sh
+      - run: docker compose config --quiet
