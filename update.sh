@@ -10,11 +10,13 @@ update() (
   docker compose up -d --build
   docker compose ps
 )
+sh networks.sh
 case "${1:-all}" in
- all) for p in Monitor QUIZES Drive-PDF Boletines; do update "$p"; done;;
+ all) for p in Monitor QUIZES Drive-PDF Boletines Latex-Studio; do update "$p"; done;;
  monitor|Monitor) update Monitor;;
  quizes|QUIZES) update QUIZES;;
  drive|Drive-PDF) update Drive-PDF;;
  boletines|Boletines) update Boletines;;
- *) echo 'Uso: update.sh [all|monitor|quizes|drive|boletines]' >&2; exit 1;;
+ latex|Latex-Studio) update Latex-Studio;;
+ *) echo 'Uso: update.sh [all|monitor|quizes|drive|boletines|latex]' >&2; exit 1;;
 esac

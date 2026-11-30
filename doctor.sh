@@ -12,5 +12,5 @@ check() {
  printf '%s  %s\n' "$code" "$url"
  case "$code" in 2??|3??) ;; *) failed=1 ;; esac
 }
-for port in 80 8088 8080 8090 3000; do check "http://$lan_ip:$port/"; done
+for port in 80 8088 8080 8090 3000 8840; do check "http://$lan_ip:$port/"; done
 exit "$failed"
