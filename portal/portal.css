@@ -56,3 +56,5 @@ body{background:#0b111c;color:#edf3ff}main{max-width:1280px} .services{grid-temp
   .service b { transition: translate 180ms ease-out; }
   .service:is(:hover, :focus-visible) b { translate: 3px -3px; }
 }
+
+.ui-icon { display: inline-block; flex: none; inline-size: 1.15em; block-size: 1.15em; vertical-align: -.2em; }
