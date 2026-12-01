@@ -38,3 +38,21 @@ body{background:#0b111c;color:#edf3ff}main{max-width:1280px} .services{grid-temp
 
 .skip-link{position:fixed;z-index:10;top:12px;left:12px;padding:.65rem 1rem;border-radius:6px;background:#edf3ff;color:#0b111c;transform:translateY(calc(-100% - 16px))}
 .skip-link:focus{transform:none}
+
+.directory-heading { margin-block: clamp(2.4rem, 7vw, 5rem) 1.6rem; }
+.directory-heading #aplicaciones { margin: 0; font-size: clamp(2.4rem, 6vw, 4.5rem); letter-spacing: -.04em; }
+.directory-heading p { color: #b6c7dc; margin: .55rem 0 0; max-width: 46ch; }
+.service { isolation: isolate; min-height: 12rem; }
+.service::before { content: ""; z-index: -1; position: absolute; inset: 0; background: linear-gradient(150deg, var(--tint), transparent 70%); }
+.service:hover, .service:focus-visible { border-color: var(--accent); }
+.monitor { min-height: 6rem; --accent: #81e2bc; --tint: #1f423e; }
+.service b { color: var(--accent); }
+.rail a:focus-visible { outline: 3px solid #bba4ff; outline-offset: 3px; }
+::selection { color: #0b111c; background: #bba4ff; }
+@media (max-width: 700px) {
+  .service { min-height: 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .service b { transition: translate 180ms ease-out; }
+  .service:is(:hover, :focus-visible) b { translate: 3px -3px; }
+}
