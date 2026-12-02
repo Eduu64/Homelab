@@ -1,0 +1,5 @@
+/.env
+/nginx/generated-lan/
+
+/private-access/
+/observabilidad/.env

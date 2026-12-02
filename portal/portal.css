@@ -58,3 +58,30 @@ body{background:#0b111c;color:#edf3ff}main{max-width:1280px} .services{grid-temp
 }
 
 .ui-icon { display: inline-block; flex: none; inline-size: 1.15em; block-size: 1.15em; vertical-align: -.2em; }
+
+.telemetry{margin:0 0 clamp(2rem,5vw,4rem);color:#eaf1f8;background:#101b28;border:1px solid #3b5064;padding:clamp(1rem,3vw,2rem);border-radius:1rem}
+.telemetry-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+.telemetry h2,.telemetry h3,.telemetry p{margin:0}
+.telemetry h2{font-size:clamp(1.35rem,3vw,2rem);margin-bottom:.4rem}
+.telemetry p,.telemetry dt{color:#b6c8d9}
+.telemetry .detail{display:inline-flex;align-items:center;gap:.45rem;min-height:44px;padding:0 .8rem;border:1px solid #657e96;border-radius:.5rem;color:#eaf1f8;text-decoration:none}
+.telemetry .detail:hover{background:#283c50}
+.telemetry .detail:focus-visible{outline:3px solid #92e8cb;outline-offset:4px}
+.telemetry-grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);margin-top:1.6rem;gap:1.5rem}
+.cpu-history h3{font-size:1rem}
+.telemetry .reading{font-size:2rem;color:#92e8cb;font-variant-numeric:tabular-nums;margin-top:.3rem}
+.cpu-history svg{width:100%;height:100px;display:block;margin:.5rem 0}
+.gridlines,.trend{fill:none;stroke-width:1;vector-effect:non-scaling-stroke}
+.gridlines{stroke:#3b5064}.trend{stroke:#92e8cb;stroke-width:2}
+.resource-list{margin:0;align-self:start}
+.resource-list div{display:flex;justify-content:space-between;gap:.5rem;padding:.7rem 0;border-bottom:1px solid #3b5064}
+.resource-list dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+@media(max-width:640px){.telemetry-grid{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:no-preference){.telemetry .detail{transition:background-color .16s ease}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+body.monitor-layout{display:block}
+.monitor-page{margin:0 auto;max-width:1450px;padding:clamp(.65rem,3vw,2rem)}
+.monitor-page .monitor-nav{display:flex;align-items:center;gap:1rem;margin-bottom:.75rem}
+.monitor-page .monitor-nav a{min-height:44px;display:inline-flex;align-items:center}
+.monitor-page iframe{display:block;width:100%;height:calc(100dvh - 5.5rem);min-height:540px;border:1px solid #536a7d;border-radius:.75rem;background:#101b28}

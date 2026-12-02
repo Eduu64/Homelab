@@ -1,0 +1,120 @@
+services:
+  pcmonitor:
+    image: monitor-pcmonitor:local
+    pull_policy: never
+    container_name: pcmonitor
+    restart: unless-stopped
+    pid: host
+    group_add:
+    - "${MONITOR_SSH_LOG_GID:-4}"
+    security_opt:
+    - apparmor=unconfined
+    - no-new-privileges:true
+    cap_drop:
+    - ALL
+    cap_add:
+    - KILL
+    read_only: true
+    tmpfs:
+    - /tmp:size=16m,mode=1777
+    environment:
+    - HTTPS_PROXY=http://proxy:3128
+    - DOCKER_SOCK=/run/monitor-docker/metrics.sock
+    - TZ=Europe/Madrid
+    - PYTHONDONTWRITEBYTECODE=1
+    env_file: .env
+    depends_on:
+      docker-metrics:
+        condition: service_healthy
+      proxy:
+        condition: service_healthy
+    networks:
+      monitor:
+        aliases:
+        - monitor
+    volumes:
+    - monitor-docker-metrics:/run/monitor-docker:ro
+    - /etc/hostname:/host/etc/hostname:ro
+    - /etc/os-release:/host/etc/os-release:ro
+    - /etc/fstab:/host/etc/fstab:ro
+    - /var/log:/host/var/log:ro
+    - monitor-history:/data
+    mem_limit: 64m
+    pids_limit: 100
+    logging:
+      driver: json-file
+      options:
+        max-size: 1m
+        max-file: '2'
+  docker-metrics:
+    build: .
+    image: monitor-pcmonitor:local
+    pull_policy: build
+    command: ["python3", "-u", "docker_metrics.py"]
+    restart: unless-stopped
+    network_mode: none
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    environment: ["PYTHONDONTWRITEBYTECODE=1"]
+    volumes:
+    - /var/run/docker.sock:/var/run/docker.sock:ro
+    - monitor-docker-metrics:/run/monitor-docker
+    healthcheck:
+      test: ["CMD", "test", "-S", "/run/monitor-docker/metrics.sock"]
+      interval: 5s
+      timeout: 2s
+      retries: 6
+    mem_limit: 32m
+    pids_limit: 20
+    logging:
+      driver: json-file
+      options:
+        max-size: 1m
+        max-file: '2'
+  proxy:
+    container_name: pcmonitor-proxy
+    restart: unless-stopped
+    init: true
+    security_opt:
+    - no-new-privileges:true
+    cap_drop:
+    - ALL
+    cap_add:
+    - SETGID
+    - SETUID
+    read_only: true
+    tmpfs:
+    - /tmp:size=8m,mode=1777
+    - /run:size=8m,mode=0755
+    networks:
+    - salida
+    - monitor
+    mem_limit: 32m
+    pids_limit: 50
+    logging:
+      driver: json-file
+      options:
+        max-size: 1m
+        max-file: '2'
+    image: homelab/tinyproxy:1
+    volumes:
+    - ./tinyproxy.conf:/etc/tinyproxy/tinyproxy.conf:ro
+    - ./permitidos:/etc/tinyproxy/permitidos:ro
+    healthcheck:
+      test:
+      - CMD-SHELL
+      - 'printf ''GET http://tinyproxy.stats/ HTTP/1.0\r\nHost: tinyproxy.stats\r\n\r\n''
+        | nc -w 3 127.0.0.1 3128 | head -n1 | grep -q '' 200 '''
+      interval: 60s
+      timeout: 6s
+      retries: 3
+      start_period: 10s
+networks:
+  monitor:
+    external: true
+    name: homelab_monitor
+  salida: {}
+volumes:
+  monitor-history: {}
+  monitor-docker-metrics: {}

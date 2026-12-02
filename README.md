@@ -1,4 +1,8 @@
-# Homelab en la red local
+# Homelab con Monitor integrado
+
+El acceso actual usa HTTP en la LAN, TOTP en el frontal y Tailscale opcional para el acceso remoto. Sigue [la guía de instalación y migración](DESPLIEGUE.md) antes de actualizar una instalación anterior.
+
+## Referencia del despliegue anterior
 
 Nginx sirve el panel principal y recibe las conexiones a las aplicaciones. Docker publica los puertos en la IPv4 LAN indicada por `HOMELAB_LAN_IP`. Usa la dirección real de tu servidor en lugar de la del ejemplo.
 

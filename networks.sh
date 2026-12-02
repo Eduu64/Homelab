@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
-for pair in monitor:111 quizes:112 drive:113 boletines:114 latex:115; do
+for pair in monitor:111 quizes:112 drive:113 boletines:114 latex:115 calculo:116; do
  n=${pair%:*}; s=${pair#*:}
  if ! docker network inspect "homelab_$n" >/dev/null 2>&1; then
  docker network create --internal --subnet "10.213.$s.0/24" "homelab_$n"
