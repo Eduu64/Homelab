@@ -53,3 +53,9 @@
 .tabs button{min-height:44px}.skip-link{position:absolute;inset:8px auto auto 8px;z-index:10;background:#152536;color:#fff;padding:.65rem;transform:translateY(-150%)}.skip-link:focus{transform:none}
 @media(min-width:1050px){.app-launcher{grid-column:1/-1;margin-bottom:0}.tabs{grid-row:3}main>[data-section]{grid-row:3}}
 @media(max-width:430px){.app-arrow{display:none}.service-list{grid-template-columns:repeat(2,minmax(0,1fr))}.service-card{overflow-wrap:anywhere;gap:.4rem;padding:.55rem}.app-icon{width:29px;height:29px}}
+
+[data-section] [tabindex="-1"]:focus-visible,#aplicaciones:focus-visible{outline:2px solid #a7e8d7;outline-offset:4px}
+[data-section] [tabindex="-1"]{scroll-margin-top:1rem}
+.hero-actions>*{min-height:44px}.hero-actions{flex-wrap:wrap}.identifier{overflow-wrap:anywhere}
+@media(max-width:360px){.hero-content{grid-template-columns:minmax(0,1fr)}.hero .stick{display:none}.app-label small{font-size:.78rem}}
+@media(prefers-reduced-motion:reduce){.service-card,.tabs button{transition:none}}

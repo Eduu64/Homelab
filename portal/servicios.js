@@ -216,6 +216,7 @@ function draw(d) {
 for(const button of overview) button.addEventListener('click',()=>{
   for(const item of overview) item.setAttribute('aria-pressed',String(item===button));
   for(const panel of document.querySelectorAll('[data-section]')) panel.hidden=panel.id!==button.dataset.view;
+  document.getElementById('heading-' + button.dataset.view)?.focus();
 });
 const chartObserver=new ResizeObserver(entries=>{
   if(!current)return;
