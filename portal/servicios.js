@@ -1,69 +1,253 @@
-const hostname = location.hostname || '192.168.1.94';
-document.querySelector('#host').textContent = hostname;
-for (const link of document.querySelectorAll('a[data-port]')) {
-  link.href = 'http://' + hostname + ':' + link.dataset.port + '/';
+
+const $ = id => document.getElementById(id);
+const overview = document.querySelectorAll('button[data-view]');
+let current, failures = 0, busy = false;
+for (const link of document.querySelectorAll('[data-port]')) {
+  const url = new URL('/', location.href);
+  url.port = link.dataset.port;
+  link.href = url.href;
 }
+const timeLabel = value => new Date(value).toLocaleTimeString('es', {hour:'2-digit', minute:'2-digit'});
 
-const statusText = document.querySelector('#telemetry-state');
-const graph = document.querySelector('#cpu-path');
-const range = document.querySelector('#cpu-range');
-const readings = ['cpu', 'ram', 'disk', 'temp'];
-let pending = false;
-let timer;
-
-function showStatus(message) {
-  if (statusText.textContent !== message) statusText.textContent = message;
+function rows(id, entries) {
+  $(id).replaceChildren(...entries.map(([name,value,style]) => {
+    const row=document.createElement('li'), label=document.createElement('span'), detail=document.createElement('span');
+    row.className='row'; label.textContent=name; detail.textContent=value;
+    if(style) detail.className=style;
+    row.append(label, detail); return row;
+  }));
 }
-
-async function refreshMonitor() {
-  if (pending || document.hidden) return;
-  pending = true;
-  try {
-    const response = await fetch('/api/system-summary', {
-      cache: 'no-store', signal: AbortSignal.timeout(6000),
-    });
-    if (!response.ok) throw new Error('Monitor no disponible');
-    const data = await response.json();
-    if (!Number.isFinite(data.updated) || Date.now() / 1000 - data.updated > 45) {
-      throw new Error('Monitor sin datos recientes');
-    }
-    const number = new Intl.NumberFormat('es', { maximumFractionDigits: 1 });
-    for (const key of readings) {
-      const value = data.metrics?.[key];
-      document.getElementById(key).textContent = Number.isFinite(value)
-        ? number.format(value) + (key === 'temp' ? ' °C' : ' %') : '—';
-    }
-    const samples = [];
-    let newSegment = true;
-    for (const [timestamp, reading] of data.recent ?? []) {
-      const age = data.updated - Date.parse(timestamp) / 1000;
-      if (!Number.isFinite(age) || age < -1 || age > 3600 || !Number.isFinite(reading?.cpu)) {
-        newSegment = true;
-        continue;
-      }
-      const x = 640 * (1 - Math.max(0, age) / 3600);
-      const y = 90 - 0.8 * Math.min(100, Math.max(0, reading.cpu));
-      samples.push({ value: reading.cpu, command: (newSegment ? 'M' : 'L') + x.toFixed(1) + ' ' + y.toFixed(1) });
-      newSegment = false;
-    }
-    graph.setAttribute('d', samples.map(sample => sample.command).join(' '));
-    range.textContent = samples.length > 1
-      ? 'Última hora · entre ' + number.format(Math.min(...samples.map(s => s.value))) + ' y ' + number.format(Math.max(...samples.map(s => s.value))) + ' %'
-      : 'Recopilando historial de CPU';
-    showStatus('Monitor conectado');
-  } catch {
-    for (const key of readings) document.getElementById(key).textContent = '—';
-    graph.removeAttribute('d');
-    range.textContent = 'Historial no disponible';
-    showStatus('Sin datos recientes de Monitor. Se reintentará automáticamente.');
-  } finally {
-    pending = false;
-    if (!document.hidden) timer = setTimeout(refreshMonitor, 15000);
+function table(target, headings, values) {
+  const wrap=$(target);
+  if(!values.length){wrap.textContent='Sin lecturas disponibles';return;}
+  const table=document.createElement('table');
+  const header=table.createTHead().insertRow();
+  for(const text of headings) {
+    const th=document.createElement('th');th.scope='col';th.textContent=text;header.append(th);
   }
+  const body=table.createTBody();
+  for(const valuesRow of values){
+    const row=body.insertRow();
+    for(const value of valuesRow) row.insertCell().textContent=value;
+  }
+  wrap.replaceChildren(table);
 }
-
-document.addEventListener('visibilitychange', () => {
-  clearTimeout(timer);
-  if (!document.hidden) refreshMonitor();
+const formatValue=(value,unit='')=>value==null?'—':Number(value).toLocaleString('es',{maximumFractionDigits:1})+unit;
+function chart(id, points, series) {
+  const canvas=$(id);
+  const w=canvas.clientWidth,h=canvas.clientHeight;
+  if(!w || !h)return;
+  const ratio=Math.min(2,window.devicePixelRatio||1);
+  const width=Math.round(w*ratio),height=Math.round(h*ratio);
+  if(canvas.width!==width)canvas.width=width;
+  if(canvas.height!==height)canvas.height=height;
+  const ctx=canvas.getContext('2d');
+  ctx.setTransform(ratio,0,0,ratio,0,0);
+  const left=48,right=w-(series.length>1?65:12),top=14,bottom=h-14;
+  const highestTemp=Math.max(100,...points.map(([,p])=>p.temp??0));
+  const tempMax=Math.ceil(highestTemp/20)*20;
+  ctx.clearRect(0,0,w,h);
+  ctx.font='12px system-ui';ctx.textBaseline='middle';
+  for(let i=0;i<=4;i++){
+    const y=bottom-i*(bottom-top)/4;
+    ctx.fillStyle='#a5b7ce';ctx.fillText(i*25+" %",2,y);
+    if(series.some(([key])=>key==='temp')){
+      ctx.fillStyle='#ffba80';ctx.fillText(i*tempMax/4+" °C",right+7,y);
+    }
+    ctx.strokeStyle='#32435a';ctx.setLineDash([6,8]);ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(right,y);ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  const start=points.length?Date.parse(points[0][0]):0;
+  const end=points.length?Date.parse(points.at(-1)[0]):0;
+  for(const [key,color] of series) {
+    ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=2.5;ctx.setLineDash(key==='ram'?[8,4]:key==='temp'?[3,3]:[]);ctx.beginPath();let prev=false;
+    points.forEach(([timestamp,data])=>{
+      const value=data[key];
+      if(value==null){prev=false;return;}
+      const x=left+(Date.parse(timestamp)-start)*(right-left)/Math.max(1,end-start);
+      const max=key==='temp'?tempMax:100;
+      const y=bottom-Math.min(max,Math.max(0,value))*(bottom-top)/max;
+      if(prev)ctx.lineTo(x,y);else{ctx.moveTo(x,y);ctx.arc(x,y,2,0,Math.PI*2);ctx.moveTo(x,y);}
+      prev=true;
+    });ctx.stroke();
+  }
+  $(id.replace('chart','axis')).replaceChildren(...(end>start?[start,(start+end)/2,end]:[]).map(t=>{
+    const el=document.createElement('span');el.textContent=timeLabel(t);return el;
+  }));
+  const selected=id==='live-chart'?points.slice(-12):points;
+  table(id.replace('chart','samples'),['Hora',...series.map(([key])=>({cpu:'CPU (%)',ram:'RAM (%)',temp:'Temperatura (°C)'})[key])],
+    [...selected].reverse().map(([t,p])=>[timeLabel(t),...series.map(([key])=>formatValue(p[key]))]));
+}
+const form=$('settings-form');
+const configFields=['reportMinutes','warn','shutdown','thermalRepeat','discordChart','sshDiscord','sshDetails'];
+let editing=false;
+function syncSettings(config){
+  $('settings-mode').textContent=config.editable?'':'Edición desactivada: configura MONITOR_SETTINGS_TOKEN en el servidor.';
+  for(const name of configFields){
+    const field=form.elements.namedItem(name);
+    field.disabled=!config.editable;
+    if(!editing){
+      if(field.type==='checkbox')field.checked=Boolean(config[name]);
+      else field.value=config[name]??'';
+    }
+  }
+  const warn=form.elements.namedItem('warn');
+  const shutdown=form.elements.namedItem("shutdown").valueAsNumber;
+  warn.setCustomValidity(warn.valueAsNumber>=shutdown?'El aviso debe ser inferior al apagado de seguridad.':'');
+  $('settings-token').disabled=!config.editable;
+  form.querySelector('button').disabled=!config.editable;
+}
+form.addEventListener('input',()=>{
+  editing=true;
+  if(current)syncSettings(current.settings);
 });
-refreshMonitor();
+form.addEventListener('submit',async event=>{
+  event.preventDefault();
+  const result=$('settings-result'),button=form.querySelector('button'),token=$('settings-token');
+  button.disabled=true;
+  try{
+    const data=Object.fromEntries(configFields.map(name=>{
+      const field=form.elements.namedItem(name);
+      return [name,field.type==='checkbox'?field.checked:Number(field.value)];
+    }));
+    const response=await fetch('/monitor/api/settings',{method:'PUT',headers:{'Content-Type':'application/json','X-Monitor-Token':token.value},body:JSON.stringify(data)});
+    const saved=await response.json();
+    if(!response.ok)throw Error(saved.error);
+    editing=false;
+    if(current)current.settings=saved;
+    syncSettings(saved);
+    result.textContent='Ajustes guardados.';
+    token.value='';
+  }catch(error){result.textContent=error.message;}finally{button.disabled=false;}
+});
+const poweroffDialog=$('poweroff-dialog');
+const poweroffForm=$('poweroff-form');
+let poweroffPending=false;
+let poweroffSent=false;
+
+$('poweroff').addEventListener('click',()=>{
+  $('poweroff-error').textContent='';
+  poweroffDialog.showModal();
+});
+$('poweroff-cancel').addEventListener('click',()=>poweroffDialog.close());
+poweroffDialog.addEventListener('cancel',event=>{
+  if(poweroffPending)event.preventDefault();
+});
+poweroffDialog.addEventListener('close',()=>poweroffForm.reset());
+poweroffForm.addEventListener('submit',async event=>{
+  event.preventDefault();
+  if(poweroffPending || poweroffSent)return;
+  poweroffPending=true;
+  $('poweroff-confirm').disabled=true;
+  $('poweroff-cancel').disabled=true;
+  $('poweroff-error').textContent='';
+  const token=$('poweroff-token').value;
+  try{
+    const response=await fetch('/monitor/api/poweroff',{
+      method:'POST',headers:{'X-Monitor-Token':token},signal:AbortSignal.timeout(15000),
+    }).catch(()=>null);
+    if(!response)throw Error('No se pudo confirmar la orden. Comprueba si el equipo sigue encendido.');
+    const result=await response.json();
+    if(response.status!==202 || !result.ok)throw Error(result.error || 'No se confirmó el apagado.');
+    poweroffSent=true;
+    poweroffDialog.close();
+    $('poweroff-status').textContent='Orden de apagado aceptada.';
+    $('poweroff').disabled=true;
+  }catch(error){
+    $('poweroff-error').textContent=error.message;
+  }finally{
+    poweroffPending=false;
+    $('poweroff-token').value='';
+    $('poweroff-confirm').disabled=false;
+    $('poweroff-cancel').disabled=false;
+  }
+});
+function status() {
+  const age=current ? Math.max(0,Date.now()/1000-current.updated) : Infinity;
+  const containers=current?.containers;
+  let level='unknown', label='Esperando datos';
+  if(failures>=2){level='down';label='Sin conexión';}
+  else if(age>45){label=current?'Datos desactualizados':'Esperando datos';}
+  else if(current) {
+    const warning=(current.metrics.temp!=null && current.metrics.temp>=current.settings.warn) ||
+      containers===null || containers?.some(c=>c.state!=='running');
+    level=warning?'warn':'good'; label=warning?'Requiere atención':'Servidor operativo';
+  }
+  $('poweroff').disabled=!current?.poweroff_available || age>45 || failures>=2 || poweroffSent;
+  if(!poweroffSent){
+    $('poweroff-status').textContent=current && !current.poweroff_available
+      ? 'Apagado remoto desactivado. Requiere la clave de ajustes de Monitor.' : '';
+  }
+  $('status').className='badge '+level; $('status').textContent=label;
+  $('stick').dataset.state=level;
+  $('last').textContent=current?'Última lectura · '+timeLabel(current.updated*1000):'Sin lecturas';
+}
+const chartSeries = {
+  'live-chart': [['cpu','#72aaff']],
+  'history-chart': [['cpu','#72aaff'],['ram','#b39af9'],['temp','#ffb173']],
+};
+function drawChart(id,d){
+  chart(id,id==='live-chart'?d.recent:d.history,chartSeries[id]);
+}
+function draw(d) {
+  const config=d.settings;
+  $('identity').textContent=[d.host,d.os].filter(Boolean).join(' · ');
+  $('ip').textContent=d.ips.join(' · ');
+  $('uptime').textContent='Activo '+d.uptimeText;
+  for(const card of $('metrics').children) {
+    const k=card.dataset.key,v=d.metrics[k];
+    card.querySelector('strong').textContent=v==null?'—':formatValue(v)+(k==='temp'?' °C':' %');
+    card.querySelector('progress').value=v??0;
+    card.querySelector('small').textContent=d.details[k]??'';
+  }
+  const active=d.containers?.filter(c=>c.state==='running').length;
+  const docker=d.containers===null?'No disponible':active+'/'+d.containers.length+' activos';
+  $('docker-count').textContent=docker; $('docker-summary').textContent='Docker · '+docker;
+  table('containers',['Contenedor','Estado','CPU','RAM usada','% del límite','Imagen'],d.containers?.map(c=>[c.name,c.state,formatValue(c.cpu,' %'),c.ram??'—',formatValue(c.ramPct,' %'),c.image??'—'])??[]);
+  $('ssh-state').textContent=d.ssh.available?(d.ssh.events.length?'Últimos accesos':'Sin accesos recientes'):'Registro no disponible';
+  rows('ssh-events',d.ssh.events.map(e=>[e.time,[e.user,e.ip].filter(Boolean).join(' · ') || 'Acceso aceptado']));
+  const discord=d.discord.last===null?'Sin envíos comprobados':d.discord.ok?'Último envío correcto':'Último envío fallido';
+  $('discord-summary').textContent='Discord · '+discord;
+  rows('discord-info',[['Estado',discord,d.discord.ok?'good':''],['Último intento',d.discord.last===null?'—':timeLabel(d.discord.last*1000)],['Avisos SSH',config.sshDiscord?'Activados':'Desactivados'],['Informe',config.reportMinutes? 'Cada '+config.reportMinutes+' min':'Desactivado']]);
+  syncSettings(config);
+  for(const id of Object.keys(chartSeries))drawChart(id,d);
+  status();
+}
+for(const button of overview) button.addEventListener('click',()=>{
+  for(const item of overview) item.setAttribute('aria-pressed',String(item===button));
+  for(const panel of document.querySelectorAll('[data-section]')) panel.hidden=panel.id!==button.dataset.view;
+});
+const chartObserver=new ResizeObserver(entries=>{
+  if(!current)return;
+  for(const {target} of entries)drawChart(target.id,current);
+});
+document.querySelectorAll('canvas.chart').forEach(el=>chartObserver.observe(el));
+async function refresh(){
+  if(busy)return;busy=true;
+  try {
+    const r=await fetch('/monitor/api/status',{cache:'no-store',signal:AbortSignal.timeout(4500)});
+    if(!r.ok)throw Error(r.status);const snapshot=await r.json();
+    if(!snapshot.metrics)throw Error('Lecturas aún no disponibles');
+    current=snapshot;failures=0;draw(current);
+  } catch {failures++;status();} finally {busy=false;}
+}
+$('refresh').addEventListener('click',refresh);
+let refreshTimer;
+function scheduleRefresh() {
+  clearTimeout(refreshTimer);
+  if (document.hidden || !navigator.onLine) return;
+  const delay = Math.min(60000, 10000 * 2 ** Math.min(failures, 3));
+  refreshTimer = setTimeout(refreshVisible, delay);
+}
+async function refreshVisible() {
+  if (document.hidden || !navigator.onLine) return;
+  await refresh();
+  scheduleRefresh();
+}
+document.addEventListener('visibilitychange', () => {
+  clearTimeout(refreshTimer);
+  refreshVisible();
+});
+window.addEventListener('offline', scheduleRefresh);
+window.addEventListener('online', refreshVisible);
+refreshVisible();

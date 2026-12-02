@@ -8,6 +8,6 @@ RUN apk add --no-cache tzdata ca-certificates
 RUN pip install --no-cache-dir "Pillow>=11,<14"
 
 WORKDIR /app
-COPY monitor.py daily_history.py dashboard.py dashboard.html discord_image.py ssh_activity.py docker_metrics.py monitor_settings.py ./
+COPY monitor.py daily_history.py dashboard.py discord_image.py ssh_activity.py docker_metrics.py monitor_settings.py ./
 
 CMD ["python3", "-u", "monitor.py"]

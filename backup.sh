@@ -13,7 +13,7 @@ cleanup(){ if [[ -n "$active" ]]; then docker start "$active" >/dev/null || true
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
-for spec in 'QUIZES docker-compose.yml quizbox /data' 'Drive-PDF docker-compose.yml drive /app/library /app/annotations' 'Boletines docker-compose.yml opoalerta /app/data' 'Monitor docker-compose.yml pcmonitor /data' 'Latex-Studio compose.yml editor /projects'; do
+for spec in 'QUIZES docker-compose.yml quizbox /data' 'Drive-PDF docker-compose.yml drive /app/library /app/annotations' 'Boletines docker-compose.yml opoalerta /app/data' 'Homelab compose.yml pcmonitor /data' 'Latex-Studio compose.yml editor /projects'; do
  read -ra a <<< "$spec"
  project=${a[0]}
  cd "$root/$project"

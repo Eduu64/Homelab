@@ -25,6 +25,12 @@ if ! printf '%s\n' "$lan_cidr" | awk -F '[./]' '
 fi
 
 test -s private-access/totp || { echo "Configura private-access/totp antes de instalar." >&2; exit 2; }
+if [ -s observabilidad/history-volume ]; then
+ HOMELAB_HISTORY_VOLUME=$(cat observabilidad/history-volume)
+ export HOMELAB_HISTORY_VOLUME
+ docker volume inspect "$HOMELAB_HISTORY_VOLUME" >/dev/null
+fi
+test -f observabilidad/.env || { echo "Configura observabilidad/.env antes de arrancar." >&2; exit 2; }
 docker compose "$@" config --quiet
 sh ./networks.sh
 sh ./build-shared.sh
@@ -33,7 +39,10 @@ printf 'allow %s;\ndeny all;\n' "$lan_cidr" > nginx/generated-lan/access.tmp
 mv nginx/generated-lan/access.tmp nginx/generated-lan/access.conf
 
 docker compose "$@" run --rm --no-deps proxy nginx -t
-docker compose -p "${MONITOR_PROJECT:-monitor}" -f observabilidad/docker-compose.yml up -d --build
+if docker inspect pcmonitor >/dev/null 2>&1 && [ ! -s observabilidad/history-volume ]; then
+ echo "Detectado Monitor anterior: ejecuta ./migrar-monitor.sh antes de instalar." >&2; exit 1
+fi
+docker compose "$@" build docker-metrics
 docker compose "$@" up -d
 docker compose "$@" exec -T proxy nginx -t
 docker compose "$@" exec -T proxy nginx -s reload

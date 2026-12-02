@@ -3,3 +3,5 @@
 
 /private-access/
 /observabilidad/.env
+
+/observabilidad/history-volume

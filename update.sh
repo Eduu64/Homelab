@@ -12,8 +12,8 @@ update() (
 )
 sh networks.sh
 case "${1:-all}" in
- all) for p in Monitor QUIZES Drive-PDF Boletines Latex-Studio; do update "$p"; done;;
- monitor|Monitor) update Monitor;;
+ all) for p in QUIZES Drive-PDF Boletines Latex-Studio; do update "$p"; done; ./install.sh;;
+ monitor|Monitor) ./install.sh;;
  quizes|QUIZES) update QUIZES;;
  drive|Drive-PDF) update Drive-PDF;;
  boletines|Boletines) update Boletines;;

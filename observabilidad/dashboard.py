@@ -25,18 +25,13 @@ class Dashboard:
         self.docker_worker = None
         self.cpu = None
         self.recent = deque(maxlen=361)
-        self.html = Path(__file__).with_name('dashboard.html').read_text(encoding='utf-8')
+
         owner = self
 
         class Handler(BaseHTTPRequestHandler):
             def do_GET(self):
                 policy = "default-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'"
-                if self.path == '/':
-                    nonce = secrets.token_urlsafe(18)
-                    body = owner.html.replace('__NONCE__', nonce).encode()
-                    kind = 'text/html; charset=utf-8'
-                    policy += f"; script-src 'nonce-{nonce}'; style-src 'nonce-{nonce}'; connect-src 'self'"
-                elif self.path == '/api/portal-summary':
+                if self.path == '/api/portal-summary':
                     body, kind = owner.summary, 'application/json'
                 elif self.path == '/api/remote-status':
                     body, kind = owner.remote_payload, 'application/json'
