@@ -36,7 +36,9 @@ if [ -s observabilidad/history-volume ]; then
 fi
 test -f observabilidad/.env || { echo "Configura observabilidad/.env antes de arrancar." >&2; exit 2; }
 docker compose "$@" config --quiet
-if [ "${HOMELAB_DISCORD:-0}" = 1 ]; then
+HOMELAB_DISCORD=${HOMELAB_DISCORD:-1}
+export HOMELAB_DISCORD
+if [ "$HOMELAB_DISCORD" = 1 ]; then
  export HOMELAB_DISCORD COMPOSE_PROFILES="${COMPOSE_PROFILES:+$COMPOSE_PROFILES,}discord"
 fi
 sudo install -d -m 0700 /run/homelab-poweroff
@@ -46,7 +48,8 @@ mkdir -p nginx/generated-lan
 printf 'allow %s;\ndeny all;\n' "$lan_cidr" > nginx/generated-lan/access.tmp
 mv nginx/generated-lan/access.tmp nginx/generated-lan/access.conf
 
-docker compose "$@" run --rm --no-deps proxy nginx -t
+docker compose "$@" build proxy
+docker compose "$@" run --rm --no-deps --entrypoint nginx proxy -t
 if docker inspect pcmonitor >/dev/null 2>&1 && [ ! -s observabilidad/history-volume ]; then
  echo "Detectado Monitor anterior: ejecuta ./migrar-monitor.sh antes de instalar." >&2; exit 1
 fi

@@ -1,6 +1,10 @@
 services:
   proxy:
-    image: nginx:stable-alpine
+    image: homelab/nginx-waf:local
+    build:
+      context: ./waf
+      args:
+        WAF_MODE: ${HOMELAB_WAF_MODE:-DetectionOnly}
     restart: unless-stopped
     ports:
     - "${HOMELAB_LAN_IP:-127.0.0.1}:443:443"
@@ -16,7 +20,7 @@ services:
     - ./nginx/sites:/etc/nginx/homelab:ro
     - ./nginx/generated-lan:/etc/nginx/lan:ro
     - ./portal:/srv/portal:ro
-    mem_limit: 64m
+    mem_limit: 192m
     pids_limit: 32
     security_opt:
     - no-new-privileges:true
@@ -27,7 +31,6 @@ services:
         max-file: '2'
     networks:
     - auth
-    - default
     - monitor
     - quizes
     - drive
@@ -81,7 +84,7 @@ services:
     - /tmp:size=16m,mode=1777
     environment:
     - HTTPS_PROXY=http://salida-monitor:3128
-    - HOMELAB_DISCORD=${HOMELAB_DISCORD:-0}
+    - HOMELAB_DISCORD=${HOMELAB_DISCORD:-1}
     - DOCKER_SOCK=/run/monitor-docker/metrics.sock
     - TZ=Europe/Madrid
     - PYTHONDONTWRITEBYTECODE=1

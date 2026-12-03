@@ -1,11 +1,25 @@
 services:
+  vpn-relay:
+    image: nginx:stable-alpine
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+    volumes:
+      - ./tailscale/relay.conf:/etc/nginx/nginx.conf:ro
+    networks:
+      default: {}
+      vpn_ingress:
+        ipv4_address: 10.213.119.3
+    mem_limit: 32m
+  proxy:
+    networks:
+      vpn_ingress: {}
   tailscale:
     image: ${TAILSCALE_IMAGE:?Fija la imagen oficial de Tailscale}
     hostname: homelab
     restart: unless-stopped
-    network_mode: service:proxy
+    network_mode: service:vpn-relay
     depends_on:
-      proxy:
+      vpn-relay:
         condition: service_started
         restart: true
     security_opt: [no-new-privileges:true]
@@ -21,3 +35,10 @@ services:
       - ./tailscale:/config:ro
 volumes:
   tailscale-state: {}
+
+networks:
+  vpn_ingress:
+    internal: true
+    ipam:
+      config:
+        - subnet: 10.213.119.0/29
