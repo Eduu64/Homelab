@@ -127,6 +127,8 @@ let poweroffSent=false;
 
 $('poweroff').addEventListener('click',()=>{
   $('poweroff-error').textContent='';
+  $('poweroff-code-label').hidden = !current?.poweroff_totp_required;
+  $('poweroff-code').required = Boolean(current?.poweroff_totp_required);
   poweroffDialog.showModal();
 });
 $('poweroff-cancel').addEventListener('click',()=>poweroffDialog.close());
@@ -144,7 +146,7 @@ poweroffForm.addEventListener('submit',async event=>{
   const token=$('poweroff-token').value;
   try{
     const response=await fetch('/monitor/api/poweroff',{
-      method:'POST',headers:{'X-Monitor-Token':token},signal:AbortSignal.timeout(15000),
+      method:'POST',headers:{'X-Monitor-Token':token, 'X-Homelab-Poweroff-Code': $('poweroff-code').value},signal:AbortSignal.timeout(15000),
     }).catch(()=>null);
     if(!response)throw Error('No se pudo confirmar la orden. Comprueba si el equipo sigue encendido.');
     const result=await response.json();

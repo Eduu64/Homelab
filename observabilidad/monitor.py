@@ -36,9 +36,9 @@ import time
 import urllib.error
 import urllib.request
 
-TOKEN = os.environ["DISCORD_TOKEN"]
-REPORT_CHANNEL = os.environ["REPORT_CHANNEL_ID"]
-ALERT_CHANNEL = os.environ["ALERT_CHANNEL_ID"]
+TOKEN = os.getenv("DISCORD_TOKEN", "")
+REPORT_CHANNEL = os.getenv("REPORT_CHANNEL_ID", "")
+ALERT_CHANNEL = os.getenv("ALERT_CHANNEL_ID", "")
 MENTION_USER = os.getenv("DISCORD_USER_ID", "")  # opcional: te menciona en las alertas
 REPORT_EVERY = max(0, int(os.getenv("REPORT_INTERVAL_MIN", "60"))) * 60  # 0 = sin informes
 CHECK_EVERY = int(os.getenv("TEMP_CHECK_SECONDS", "5"))
@@ -47,9 +47,10 @@ DOCKER_IGNORE = {n.strip() for n in os.getenv("DOCKER_IGNORE", "").split(",") if
 WARN_TEMP = float(os.getenv("WARN_TEMP", "75"))
 SHUTDOWN_TEMP = float(os.getenv("SHUTDOWN_TEMP", "80"))
 STRIKES = int(os.getenv("SHUTDOWN_STRIKES", "3"))  # lecturas seguidas >= límite
-SHUTDOWN_METHOD = os.getenv("SHUTDOWN_METHOD", "signal")  # signal | systemctl
+DISCORD_ENABLED = os.getenv("HOMELAB_DISCORD", "0") == "1"
+POWEROFF_SOCKET = "/run/homelab-poweroff/poweroff.sock"
 DOCKER_SOCK = os.getenv("DOCKER_SOCK", "/run/monitor-docker/metrics.sock")
-DISCORD_STATUS = {"last": None, "ok": False}
+DISCORD_STATUS = {"last": None, "ok": False, "enabled": DISCORD_ENABLED}
 
 # --- presentación -----------------------------------------------------------
 # mixto = informes en texto y alertas en embed | embed = todo embeds | text = todo texto
@@ -112,6 +113,8 @@ def log(msg):
 
 # ---------------------------------------------------------------- Discord
 def _post(path, payload, timeout=10, retries=3, attachment=None):
+    if not DISCORD_ENABLED:
+        return True
     DISCORD_STATUS.update(last=time.time(), ok=False)
     data = json.dumps(payload).encode()
     headers = HEADERS
@@ -902,20 +905,11 @@ def build_ip_change(old, new):
 
 # ----------------------------------------------------------------- Apagado
 def poweroff():
-    os.sync()
-    if SHUTDOWN_METHOD == "signal":
-        # Con `pid: host`, el PID 1 es systemd; SIGRTMIN+4 = poweroff limpio.
-        try:
-            with open("/proc/1/comm") as f:
-                init = f.read().strip()
-        except OSError:
-            init = "?"
-        if init != "systemd":
-            log(f"PID 1 es '{init}', no systemd: ¿falta `pid: host`?")
-            return False
-        os.kill(1, signal.SIGRTMIN + 4)
-        return True
-    return subprocess.run(["systemctl", "poweroff"], check=False, timeout=8).returncode == 0
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+        client.settimeout(4)
+        client.connect(POWEROFF_SOCKET)
+        client.sendall(b"poweroff\n")
+        return client.makefile("rb").readline(16) == b"ok\n"
 
 
 # ------------------------------------------------- Vigilancia de contenedores
@@ -988,7 +982,7 @@ def main():
 
     ssh.start(ssh_notice)
     try:
-        dashboard = Dashboard(settings_store, request_poweroff=poweroff)
+        dashboard = Dashboard(settings_store, request_poweroff=poweroff if os.path.exists(POWEROFF_SOCKET) else None)
     except Exception as e:
         log(f"Panel no disponible: {e}")
         dashboard = None

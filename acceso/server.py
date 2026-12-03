@@ -40,9 +40,10 @@ class Access(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
+        global last_step
         if self.path == '/_login':
             return self.reply(200, PAGE)
-        if self.path != '/check':
+        if self.path not in ('/check', '/check-poweroff'):
             return self.reply(404)
         cookie = SimpleCookie()
         try:
@@ -51,8 +52,21 @@ class Access(BaseHTTPRequestHandler):
             return self.reply(401)
         scheme = self.headers.get('X-Homelab-Scheme')
         token = cookie.get('hl_lan_session' if scheme == 'https' else 'hl_vpn_session')
-        self.reply(204 if scheme in ('https', 'http') and token and
-                   sessions.get((scheme, token.value), 0) > time.monotonic() else 401)
+        if not (scheme in ('https', 'http') and token and
+                sessions.get((scheme, token.value), 0) > time.monotonic()):
+            return self.reply(401)
+        if self.path == '/check-poweroff':
+            now = time.monotonic()
+            failures[:] = [t for t in failures if t > now - 60]
+            supplied = self.headers.get('X-Homelab-Poweroff-Code', '')
+            step = int(time.time()) // 30
+            if len(failures) >= 8:
+                return self.reply(403)
+            if step <= last_step or not supplied.isascii() or not hmac.compare_digest(supplied, code_for(step)):
+                failures.append(now)
+                return self.reply(403)
+            last_step = step
+        return self.reply(204)
 
     def do_POST(self):
         global last_step

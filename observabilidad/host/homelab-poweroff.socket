@@ -1,0 +1,13 @@
+[Unit]
+Description=Socket local de apagado de Homelab
+
+[Socket]
+ListenStream=/run/homelab-poweroff/poweroff.sock
+SocketMode=0600
+DirectoryMode=0700
+Accept=yes
+MaxConnections=2
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

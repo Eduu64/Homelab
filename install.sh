@@ -36,6 +36,10 @@ if [ -s observabilidad/history-volume ]; then
 fi
 test -f observabilidad/.env || { echo "Configura observabilidad/.env antes de arrancar." >&2; exit 2; }
 docker compose "$@" config --quiet
+if [ "${HOMELAB_DISCORD:-0}" = 1 ]; then
+ export HOMELAB_DISCORD COMPOSE_PROFILES="${COMPOSE_PROFILES:+$COMPOSE_PROFILES,}discord"
+fi
+sudo install -d -m 0700 /run/homelab-poweroff
 sh ./networks.sh
 sh ./build-shared.sh
 mkdir -p nginx/generated-lan

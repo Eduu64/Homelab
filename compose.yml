@@ -73,17 +73,15 @@ services:
     group_add:
     - "${MONITOR_SSH_LOG_GID:-4}"
     security_opt:
-    - apparmor=unconfined
     - no-new-privileges:true
     cap_drop:
     - ALL
-    cap_add:
-    - KILL
     read_only: true
     tmpfs:
     - /tmp:size=16m,mode=1777
     environment:
     - HTTPS_PROXY=http://salida-monitor:3128
+    - HOMELAB_DISCORD=${HOMELAB_DISCORD:-0}
     - DOCKER_SOCK=/run/monitor-docker/metrics.sock
     - TZ=Europe/Madrid
     - PYTHONDONTWRITEBYTECODE=1
@@ -93,14 +91,13 @@ services:
     depends_on:
       docker-metrics:
         condition: service_healthy
-      salida-monitor:
-        condition: service_healthy
     networks:
       monitor:
         aliases:
         - monitor
     volumes:
     - monitor-docker-metrics:/run/monitor-docker:ro
+    - /run/homelab-poweroff:/run/homelab-poweroff:ro
     - /etc/hostname:/host/etc/hostname:ro
     - /etc/os-release:/host/etc/os-release:ro
     - /etc/fstab:/host/etc/fstab:ro
@@ -140,6 +137,7 @@ services:
         max-size: 1m
         max-file: '2'
   salida-monitor:
+    profiles: [discord]
     restart: unless-stopped
     init: true
     security_opt:

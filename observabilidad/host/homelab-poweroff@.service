@@ -1,0 +1,14 @@
+[Unit]
+Description=Orden local de apagado de Homelab
+
+[Service]
+Type=exec
+ExecStart=/usr/bin/python3 -I /usr/local/libexec/homelab-poweroff.py
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+NoNewPrivileges=yes
+PrivateNetwork=yes
+ProtectSystem=strict
+ProtectHome=yes
+RuntimeMaxSec=8

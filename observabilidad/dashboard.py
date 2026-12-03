@@ -177,5 +177,6 @@ class Dashboard:
             updated=updated, discord=discord, settings=settings, poweroff_available=self.poweroff_available and settings['editable'])
         self.payload = json.dumps(payload, allow_nan=False).encode()
         remote = dict(payload, ips=[], ssh={'available': False, 'events': []},
-                      settings=dict(settings, editable=False), poweroff_available=False)
+                      settings=dict(settings, editable=False), poweroff_totp_required=True,
+                      poweroff_available=payload['poweroff_available'])
         self.remote_payload = json.dumps(remote, allow_nan=False).encode()
