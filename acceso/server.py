@@ -4,7 +4,7 @@ import hmac
 import os
 import secrets
 import time
-from http.cookies import SimpleCookie
+from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs
@@ -47,16 +47,19 @@ class Access(BaseHTTPRequestHandler):
         cookie = SimpleCookie()
         try:
             cookie.load(self.headers.get('Cookie', ''))
-        except ValueError:
+        except (CookieError, ValueError):
             return self.reply(401)
-        token = cookie.get('hl_session')
-        self.reply(204 if token and sessions.get(token.value, 0) > time.monotonic() else 401)
+        scheme = self.headers.get('X-Homelab-Scheme')
+        token = cookie.get('hl_lan_session' if scheme == 'https' else 'hl_vpn_session')
+        self.reply(204 if scheme in ('https', 'http') and token and
+                   sessions.get((scheme, token.value), 0) > time.monotonic() else 401)
 
     def do_POST(self):
         global last_step
         if self.path != '/_login':
             return self.reply(404)
-        if self.headers.get('Origin') != 'http://' + self.headers.get('Host', ''):
+        scheme = self.headers.get('X-Homelab-Scheme')
+        if scheme not in ('http', 'https') or self.headers.get('Origin') != scheme + '://' + self.headers.get('Host', ''):
             return self.reply(403)
         if self.headers.get_content_type() != 'application/x-www-form-urlencoded':
             return self.reply(415)
@@ -80,8 +83,10 @@ class Access(BaseHTTPRequestHandler):
             if sessions[token] <= now:
                 del sessions[token]
         token = secrets.token_urlsafe(32)
-        sessions[token] = now + 3600
-        self.reply(303, headers=[('Set-Cookie', f'hl_session={token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=3600'), ('Location','/')])
+        sessions[(scheme, token)] = now + 3600
+        name = 'hl_lan_session' if scheme == 'https' else 'hl_vpn_session'
+        secure = '; Secure' if scheme == 'https' else ''
+        self.reply(303, headers=[('Set-Cookie', f'{name}={token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=3600{secure}'), ('Location','/')])
 
     def log_message(self, *args):
         pass

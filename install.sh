@@ -24,6 +24,10 @@ if ! printf '%s\n' "$lan_cidr" | awk -F '[./]' '
  exit 2
 fi
 
+for file in server.crt server.key; do
+ test -s "private-access/tls/$file" || { echo "Falta private-access/tls/$file. Ejecuta ./certificado-lan.sh." >&2; exit 2; }
+done
+openssl x509 -in private-access/tls/server.crt -noout -checkip "$HOMELAB_LAN_IP" -checkend 0 >/dev/null
 test -s private-access/totp || { echo "Configura private-access/totp antes de instalar." >&2; exit 2; }
 if [ -s observabilidad/history-volume ]; then
  HOMELAB_HISTORY_VOLUME=$(cat observabilidad/history-volume)
@@ -47,4 +51,4 @@ docker compose "$@" up -d
 docker compose "$@" exec -T proxy nginx -t
 docker compose "$@" exec -T proxy nginx -s reload
 docker compose "$@" ps proxy
-printf 'Portal LAN: http://%s/\n' "$HOMELAB_LAN_IP"
+printf 'Portal LAN: https://%s/\n' "$HOMELAB_LAN_IP"

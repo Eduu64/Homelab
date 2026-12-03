@@ -3,13 +3,14 @@ services:
     image: nginx:stable-alpine
     restart: unless-stopped
     ports:
-    - "${HOMELAB_LAN_IP:-127.0.0.1}:80:80"
+    - "${HOMELAB_LAN_IP:-127.0.0.1}:443:443"
     - "${HOMELAB_LAN_IP:-127.0.0.1}:8080:8080"
     - "${HOMELAB_LAN_IP:-127.0.0.1}:8090:8090"
     - "${HOMELAB_LAN_IP:-127.0.0.1}:3000:3000"
     - "${HOMELAB_LAN_IP:-127.0.0.1}:8840:8840"
     - "${HOMELAB_LAN_IP:-127.0.0.1}:8091:8091"
     volumes:
+    - ./private-access/tls:/etc/nginx/local-tls:ro
     - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
     - ./nginx/http.conf:/etc/nginx/homelab-http.conf:ro
     - ./nginx/sites:/etc/nginx/homelab:ro

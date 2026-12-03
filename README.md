@@ -1,3 +1,5 @@
+Consulta [HTTPS en la LAN](HTTPS-LAN.md) para generar el certificado antes de arrancar Homelab. Tailscale sigue usando su entrada privada.
+
 # Homelab
 
 Una web para aplicaciones, recursos, Docker, historial, SSH, Discord y ajustes. El frontal y la observabilidad pertenecen al mismo proyecto Compose. El backend de métricas sirve la API interna.

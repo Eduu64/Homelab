@@ -1,3 +1,5 @@
+Consulta [HTTPS en la LAN](HTTPS-LAN.md) para generar el certificado antes de arrancar Homelab. Tailscale sigue usando su entrada privada.
+
 Instalaci?n en Linux
 Fusiona Homelab con tu checkout de Homelab y el Compose de Drive-PDF con su proyecto. Conserva los archivos .env y datos reales fuera de Git. En una migración usa ./migrar-monitor.sh /ruta/al/Monitor --tailscale después de preparar las imágenes y el secreto TOTP. En instalaciones nuevas copia observabilidad/env.example.txt a observabilidad/.env y configura los valores del bot y canales Discord. El repositorio remoto de Monitor sigue disponible para volver atr?s.
 Para Drive-PDF comprueba con id node en la imagen que UID/GID son 1000 y concede a ese usuario lectura y escritura solo en library y annotations. Conserva una copia independiente y verifica lectura, subida y restauraci?n. El servicio ya no cambia propietarios al arrancar.
