@@ -105,3 +105,16 @@ main{padding-top:clamp(24px,5vw,58px)}
 @media (max-width:560px) {
   .table-wrap th,.table-wrap td { padding:9px 10px; }
 }
+.tabs button{flex:1 1 auto}
+.tabs [aria-pressed=true]{font-weight:700}
+.service-card{box-shadow:none}
+.service-card:hover,.service-card:focus-visible{box-shadow:none}
+.hero{box-shadow:none}
+.header-health .badge{overflow-wrap:anywhere}
+@media(max-width:40rem){
+  .tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.375rem}
+  .tabs button{padding-inline:.25rem}
+}
+@media(prefers-reduced-motion:no-preference){
+  .app-launcher .service-card,.hero .stick{animation:none}
+}
