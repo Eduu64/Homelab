@@ -55,8 +55,8 @@ services:
     networks:
     - calculo
   acceso:
-    image: python:3.12-alpine
-    command: ["python3", "-B", "/app/server.py"]
+    build: ./acceso
+    image: homelab/acceso:local
     user: "65534:65534"
     read_only: true
     cap_drop: [ALL]
@@ -66,7 +66,6 @@ services:
     pids_limit: 12
     networks: [auth]
     volumes:
-      - ./acceso:/app:ro
       - ./private-access/totp:/run/secrets/totp:ro
   pcmonitor:
     image: monitor-pcmonitor:local

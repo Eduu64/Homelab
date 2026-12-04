@@ -48,7 +48,7 @@ mkdir -p nginx/generated-lan
 printf 'allow %s;\ndeny all;\n' "$lan_cidr" > nginx/generated-lan/access.tmp
 mv nginx/generated-lan/access.tmp nginx/generated-lan/access.conf
 
-docker compose "$@" build proxy
+docker compose "$@" build proxy acceso
 docker compose "$@" run --rm --no-deps --entrypoint nginx proxy -t
 if docker inspect pcmonitor >/dev/null 2>&1 && [ ! -s observabilidad/history-volume ]; then
  echo "Detectado Monitor anterior: ejecuta ./migrar-monitor.sh antes de instalar." >&2; exit 1
