@@ -131,7 +131,7 @@ mod tests {
         let success = cached(upstream, LIST, &cache).unwrap();
         assert!(success.starts_with(b"HTTP/1.0 200"));
         server.join().unwrap();
-        fs::remove_file(socket_path).unwrap();
+        fs::remove_file(&socket_path).unwrap();
         assert_eq!(cached(upstream, LIST, &cache).unwrap(), success);
     }
 
