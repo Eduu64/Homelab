@@ -65,11 +65,11 @@ function chart(id, points, series) {
   ctx.font='12px system-ui';ctx.textBaseline='middle';
   for(let i=0;i<=4;i++){
     const y=bottom-i*(bottom-top)/4;
-    ctx.fillStyle='#a5b7ce';ctx.fillText(i*25+" %",2,y);
+    ctx.fillStyle=palette.getPropertyValue('--soft');ctx.fillText(i*25+" %",2,y);
     if(series.some(([key])=>key==='temp')){
-      ctx.fillStyle='#ffba80';ctx.fillText(i*tempMax/4+" °C",right+7,y);
+      ctx.fillStyle=palette.getPropertyValue('--orange');ctx.fillText(i*tempMax/4+" °C",right+7,y);
     }
-    ctx.strokeStyle='#32435a';ctx.setLineDash([6,8]);ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(right,y);ctx.stroke();
+    ctx.strokeStyle=palette.getPropertyValue('--chart-grid');ctx.setLineDash([6,8]);ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(right,y);ctx.stroke();
   }
   ctx.setLineDash([]);
   const start=points.length?Date.parse(points[0][0]):0;
@@ -202,9 +202,10 @@ function status() {
   $('stick').dataset.state=level;
   $('last').textContent=current?'Última lectura · '+timeLabel(current.updated*1000):'Sin lecturas';
 }
+const palette = getComputedStyle(document.documentElement);
 const chartSeries = {
-  'live-chart': [['cpu','#72aaff']],
-  'history-chart': [['cpu','#72aaff'],['ram','#b39af9'],['temp','#ffb173']],
+  'live-chart': [['cpu',palette.getPropertyValue('--blue')]],
+  'history-chart': [['cpu',palette.getPropertyValue('--blue')],['ram',palette.getPropertyValue('--violet')],['temp',palette.getPropertyValue('--orange')]],
 };
 function drawChart(id,d){
   chart(id,id==='live-chart'?d.recent:d.history,chartSeries[id]);

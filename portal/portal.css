@@ -118,3 +118,50 @@ main{padding-top:clamp(24px,5vw,58px)}
 @media(prefers-reduced-motion:no-preference){
   .app-launcher .service-card,.hero .stick{animation:none}
 }
+
+/* La navegación en verde acompaña una superficie de diagnóstico clara. */
+:root{color-scheme:light;--page:#eef1eb;--card:#fcfdf9;--edge:#c7d2c8;--ink:#172b23;--soft:#465d51;--blue:#27694e;--green:#226448;--orange:#8a4915;--violet:#654884;--red:#a02f3e;--chart-grid:#bbcbc0}
+body{background:var(--page)}
+.bar{border-color:var(--edge);margin-bottom:1rem}
+.brand-icon{background:#183c30;color:#d4efdc}
+.portal-rail{min-width:0;background:#163b2e;color:#f0f9f2;border-radius:12px;padding:12px}
+.portal-rail .tabs{margin:0 0 .75rem;padding:0;background:none;border:0}
+.portal-rail .tabs button,.portal-rail .app-label small{color:#d5e9dd}
+.portal-rail .tabs button:hover,.portal-rail .tabs [aria-pressed=true]{background:#2d654e;color:#fff;border-color:#76a891}
+.portal-rail :focus-visible{outline-color:#cdf3dc}
+.portal-rail .app-launcher{margin:0;border-top:1px solid #507a67;padding-top:.85rem}
+.portal-rail .service-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr))}
+.portal-rail .service-card{min-height:44px;padding:.55rem;background:#204937;border-color:#507a67}
+.portal-rail .service-card:hover,.portal-rail .service-card:focus-visible{background:#2d654e}
+.portal-rail .service-card small,.portal-rail .app-arrow{color:#d5e9dd}
+.hero{background:var(--card);margin-top:1rem}
+.hero-content{min-height:0;padding:0}
+.hero h1{font-size:clamp(1.7rem,4vw,2.65rem)}
+.hero .stick{max-width:145px;min-width:0}
+.action{background:#e8f0e9;color:var(--ink);border-color:#9bb2a2}
+.action[aria-disabled=true]{color:var(--soft)}
+.poweroff-button{background:#faeef0;border-color:#bf848e;color:#8f2337}
+#settings-form input:not([type=checkbox]){background:var(--card)}
+.overview-grid{display:grid;gap:1rem;align-items:start}
+.resource-panel{padding:1rem;border:1px solid var(--edge);border-radius:12px;background:var(--card);min-width:0}
+.resource-panel .grid{display:block;margin-bottom:0}
+.resource-panel .metric{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.22rem .65rem;padding:.65rem 0;border:0;border-bottom:1px solid var(--edge);border-radius:0}
+.resource-panel .metric:last-child{border-bottom:0}
+.resource-panel .metric strong{margin:0;font-size:1.04rem;white-space:nowrap}
+.resource-panel .metric progress{grid-column:1/-1;margin:0;background:#dce7df}
+.resource-panel .metric progress::-webkit-progress-bar{background:#dce7df}
+.resource-panel .metric small{grid-column:1/-1}
+.gray{color:var(--soft)}
+.hero .key.blue{color:#23598c}
+@media(min-width:1050px){
+  main{grid-template-columns:15rem minmax(0,1fr)}
+  .bar{grid-row:1}
+  .portal-rail{grid-column:1;grid-row:2;position:sticky;top:1rem}
+  .portal-rail .tabs{position:static}
+  .portal-rail .service-list{display:flex;flex-direction:column;gap:.4rem}
+  .portal-rail .service-card small{display:none}
+  main>[data-section]{grid-row:2}
+  .hero{margin-top:0}
+  .overview-grid{grid-template-columns:minmax(16rem,.85fr) minmax(0,1.15fr)}
+  .cpu-panel{min-width:0}
+}
