@@ -1,0 +1,11 @@
+name: Rust metrics cache
+on: [pull_request]
+permissions: {contents: read}
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo test --offline --manifest-path observabilidad/cache-rust/Cargo.toml
+      - run: docker build -t homelab-metrics-cache:test observabilidad/cache-rust
+      - run: docker compose -f compose.yml -f compose.metrics-rust.yml config --no-env-resolution --quiet
