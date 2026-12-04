@@ -1,0 +1,32 @@
+services:
+  pcmonitor:
+    depends_on:
+      metrics-cache:
+        condition: service_healthy
+    volumes:
+      - metrics-cache:/run/monitor-docker:ro
+  metrics-cache:
+    build: ./observabilidad/cache-rust
+    network_mode: none
+    read_only: true
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    depends_on:
+      docker-metrics:
+        condition: service_healthy
+    environment:
+      METRICS_UPSTREAM: /run/metrics-upstream/metrics.sock
+      METRICS_SOCKET: /run/monitor-docker/metrics.sock
+    volumes:
+      - monitor-docker-metrics:/run/metrics-upstream:ro
+      - metrics-cache:/run/monitor-docker
+    mem_limit: 32m
+    pids_limit: 12
+    healthcheck:
+      test: ["CMD", "test", "-S", "/run/monitor-docker/metrics.sock"]
+      interval: 5s
+      timeout: 2s
+      retries: 5
+volumes:
+  metrics-cache: {}

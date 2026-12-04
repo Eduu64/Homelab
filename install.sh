@@ -7,6 +7,17 @@ case "${1:-}" in
  --tailscale) set -- -f compose.yml -f compose.tailscale.yml ;;
  *) echo 'Uso: sh install.sh [--tailscale]' >&2; exit 2 ;;
 esac
+if [ "${HOMELAB_HOST_METRICS:-0}" = 1 ]; then
+ if [ "${HOMELAB_RUST_METRICS:-0}" = 1 ]; then
+  echo "Elige un modo de métricas por ejecución." >&2; exit 2
+ fi
+ if ! systemctl is-active --quiet homelab-docker-metrics.service || [ ! -S /run/homelab-docker-metrics/metrics.sock ]; then
+  echo "Ejecuta ./instalar-metricas-host.sh y comprueba su socket." >&2; exit 2
+ fi
+ set -- "$@" -f compose.metrics-host.yml
+elif [ "${HOMELAB_RUST_METRICS:-0}" = 1 ]; then
+ set -- "$@" -f compose.metrics-rust.yml
+fi
 if [ -z "${HOMELAB_LAN_IP:-}" ]; then
  HOMELAB_LAN_IP=$(ip -4 route get 1.1.1.1 | awk '{for(i=1;i<NF;i++) if($i=="src"){print $(i+1);exit}}')
 fi
@@ -53,8 +64,18 @@ docker compose "$@" run --rm --no-deps --entrypoint nginx proxy -t
 if docker inspect pcmonitor >/dev/null 2>&1 && [ ! -s observabilidad/history-volume ]; then
  echo "Detectado Monitor anterior: ejecuta ./migrar-monitor.sh antes de instalar." >&2; exit 1
 fi
-docker compose "$@" build docker-metrics
+if [ "${HOMELAB_HOST_METRICS:-0}" = 1 ]; then
+ docker compose --profile legacy-metrics "$@" build docker-metrics
+else
+ docker compose "$@" build docker-metrics
+fi
+if [ "${HOMELAB_RUST_METRICS:-0}" = 1 ]; then
+ docker compose "$@" build metrics-cache
+fi
 docker compose "$@" up -d
+if [ "${HOMELAB_HOST_METRICS:-0}" = 1 ]; then
+ docker compose --profile legacy-metrics "$@" stop docker-metrics
+fi
 docker compose "$@" exec -T proxy nginx -t
 docker compose "$@" exec -T proxy nginx -s reload
 docker compose "$@" ps proxy

@@ -84,3 +84,24 @@ main{padding-top:clamp(24px,5vw,58px)}
  @keyframes launch-in{from{opacity:.55;transform:translateY(7px)}}
  @keyframes device-in{from{opacity:.65;transform:translateY(12px) rotate(3deg)}}
 }
+
+.header-health { display:flex; align-items:center; justify-self:end; }
+.header-health .badge { margin:0; align-items:center; }
+.bar { gap:16px; }
+.app-launcher h2 { font-size:clamp(1rem, 2vw, 1.2rem); margin-bottom:.8rem; }
+.service-card { min-height:84px; }
+.action[aria-disabled=true] { cursor:wait; border-color:#59817f; color:#d5e7ee; }
+@media (max-width:560px) {
+  .bar { flex-wrap:wrap; margin-bottom:22px; }
+  .header-health { width:100%; }
+  .service-list { gap:8px; }
+  .service-card { min-height:78px; }
+  .service-list .service-card:last-child:nth-child(odd) { grid-column:1/-1; }
+  .tabs { gap:5px; }
+}
+
+.table-wrap:focus-visible { outline:2px solid #a7e8d7; outline-offset:3px; border-radius:5px; }
+.table-wrap table { min-width:max-content; }
+@media (max-width:560px) {
+  .table-wrap th,.table-wrap td { padding:9px 10px; }
+}

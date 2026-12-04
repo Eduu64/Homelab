@@ -1,0 +1,28 @@
+[Unit]
+Description=Recolector local de métricas Docker de Homelab
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=exec
+Environment=METRICS_SOCKET=/run/homelab-docker-metrics/metrics.sock
+ExecStart=/usr/bin/python3 -I /usr/local/libexec/homelab-docker-metrics.py
+RuntimeDirectory=homelab-docker-metrics
+RuntimeDirectoryMode=0750
+RuntimeDirectoryPreserve=yes
+Restart=on-failure
+UMask=0007
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+
+[Install]
+WantedBy=multi-user.target

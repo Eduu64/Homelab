@@ -1,0 +1,13 @@
+services:
+  pcmonitor:
+    depends_on: !reset {}
+    volumes:
+      - type: bind
+        source: /run/homelab-docker-metrics
+        target: /run/monitor-docker
+        read_only: true
+        bind:
+          create_host_path: false
+  docker-metrics:
+    profiles:
+      - legacy-metrics

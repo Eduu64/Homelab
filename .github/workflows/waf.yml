@@ -1,0 +1,23 @@
+name: WAF configuration
+on: [pull_request]
+permissions: {contents: read}
+jobs:
+  config:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -eu
+          cat > "$RUNNER_TEMP/nginx-waf-check.conf" <<'NGINX'
+          include /etc/nginx/modules-enabled/*.conf;
+          events {}
+          http {
+            modsecurity on;
+            modsecurity_rules_file /etc/nginx/homelab-waf.conf;
+            server { listen 8090; location / { return 200; } }
+          }
+          NGINX
+          for mode in DetectionOnly On; do
+            docker build --build-arg WAF_MODE="$mode" -t homelab-waf:check waf
+            docker run --rm --network none -v "$RUNNER_TEMP/nginx-waf-check.conf:/etc/nginx/waf-check.conf:ro" homelab-waf:check nginx -t -c /etc/nginx/waf-check.conf
+          done
