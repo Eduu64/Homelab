@@ -19,7 +19,11 @@ function rows(id, entries) {
 }
 function table(target, headings, values) {
   const wrap=$(target);
-  if(!values.length){wrap.textContent='Sin lecturas disponibles';return;}
+  if (!values.length) {
+    wrap.textContent = 'Sin lecturas disponibles';
+    if (document.activeElement !== wrap) wrap.removeAttribute('tabindex');
+    return;
+  }
   const table=document.createElement('table');
   const header=table.createTHead().insertRow();
   for(const text of headings) {
@@ -31,7 +35,18 @@ function table(target, headings, values) {
     for(const value of valuesRow) row.insertCell().textContent=value;
   }
   wrap.replaceChildren(table);
+  syncTableFocus(wrap);
 }
+function syncTableFocus(wrap) {
+  if (wrap.clientWidth && wrap.scrollWidth > wrap.clientWidth) wrap.tabIndex = 0;
+  else if (document.activeElement !== wrap) wrap.removeAttribute('tabindex');
+}
+
+const tableObserver = new ResizeObserver(entries => {
+  for (const {target} of entries) syncTableFocus(target);
+});
+document.querySelectorAll('.table-wrap').forEach(wrap => tableObserver.observe(wrap));
+
 const formatValue=(value,unit='')=>value==null?'—':Number(value).toLocaleString('es',{maximumFractionDigits:1})+unit;
 function chart(id, points, series) {
   const canvas=$(id);
@@ -168,19 +183,22 @@ function status() {
   const age=current ? Math.max(0,Date.now()/1000-current.updated) : Infinity;
   const containers=current?.containers;
   let level='unknown', label='Esperando datos';
-  if(failures>=2){level='down';label='Sin conexión';}
+  if (!navigator.onLine) {level='down';label='Sin conexión a la red';}
+  else if(failures>=2){level='down';label='Sin conexión';}
   else if(age>45){label=current?'Datos desactualizados':'Esperando datos';}
   else if(current) {
     const warning=(current.metrics.temp!=null && current.metrics.temp>=current.settings.warn) ||
       containers===null || containers?.some(c=>c.state!=='running');
     level=warning?'warn':'good'; label=warning?'Requiere atención':'Servidor operativo';
   }
-  $('poweroff').disabled=!current?.poweroff_available || age>45 || failures>=2 || poweroffSent;
+  $('poweroff').disabled=!current?.poweroff_available || age>45 || failures>=2 || !navigator.onLine || poweroffSent;
   if(!poweroffSent){
     $('poweroff-status').textContent=current && !current.poweroff_available
       ? 'Apagado remoto desactivado. Requiere la clave de ajustes de Monitor.' : '';
   }
-  $('status').className='badge '+level; $('status').textContent=label;
+  const badge = $('status');
+  badge.className = 'badge ' + level;
+  if (badge.textContent !== label) badge.textContent = label;
   $('stick').dataset.state=level;
   $('last').textContent=current?'Última lectura · '+timeLabel(current.updated*1000):'Sin lecturas';
 }
@@ -215,24 +233,55 @@ function draw(d) {
   for(const id of Object.keys(chartSeries))drawChart(id,d);
   status();
 }
-for(const button of overview) button.addEventListener('click',()=>{
-  for(const item of overview) item.setAttribute('aria-pressed',String(item===button));
-  for(const panel of document.querySelectorAll('[data-section]')) panel.hidden=panel.id!==button.dataset.view;
-  document.getElementById('heading-' + button.dataset.view)?.focus();
-});
+function showSection(name, moveFocus = false) {
+  const button = Array.from(overview).find(item => item.dataset.view === name);
+  if (!button) return;
+  for (const item of overview) item.setAttribute('aria-pressed', String(item === button));
+  for (const panel of document.querySelectorAll('[data-section]')) panel.hidden = panel.id !== name;
+  if (moveFocus) $('heading-' + name)?.focus();
+}
+
+function sectionFromLocation() {
+  const target = location.hash.slice(1);
+  const name = target || 'resumen';
+  const activeSection = document.activeElement?.closest?.('[data-section]');
+  showSection(name, Boolean(activeSection && activeSection.id !== name));
+}
+
+for (const button of overview) {
+  button.addEventListener('click', () => {
+    const name = button.dataset.view;
+    if (location.hash !== '#' + name) history.pushState(null, '', '#' + name);
+    showSection(name, true);
+  });
+}
+window.addEventListener('popstate', sectionFromLocation);
+window.addEventListener('hashchange', sectionFromLocation);
+sectionFromLocation();
 const chartObserver=new ResizeObserver(entries=>{
   if(!current)return;
   for(const {target} of entries)drawChart(target.id,current);
 });
 document.querySelectorAll('canvas.chart').forEach(el=>chartObserver.observe(el));
 async function refresh(){
-  if(busy)return;busy=true;
+  if (busy) return;
+  busy = true;
+  const refreshButton = $('refresh');
+  refreshButton.setAttribute('aria-disabled', 'true');
+  refreshButton.textContent = 'Actualizando…';
   try {
     const r=await fetch('/monitor/api/status',{cache:'no-store',signal:AbortSignal.timeout(4500)});
     if(!r.ok)throw Error(r.status);const snapshot=await r.json();
     if(!snapshot.metrics)throw Error('Lecturas aún no disponibles');
     current=snapshot;failures=0;draw(current);
-  } catch {failures++;status();} finally {busy=false;}
+  } catch {
+    failures++;
+    status();
+  } finally {
+    busy = false;
+    refreshButton.setAttribute('aria-disabled', 'false');
+    refreshButton.textContent = failures ? 'Reintentar conexión' : 'Actualizar ahora';
+  }
 }
 $('refresh').addEventListener('click',refresh);
 let refreshTimer;
@@ -251,6 +300,6 @@ document.addEventListener('visibilitychange', () => {
   clearTimeout(refreshTimer);
   refreshVisible();
 });
-window.addEventListener('offline', scheduleRefresh);
+window.addEventListener('offline', () => { status(); scheduleRefresh(); });
 window.addEventListener('online', refreshVisible);
 refreshVisible();
