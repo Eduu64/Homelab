@@ -104,4 +104,35 @@ mod tests {
         assert!(!allowed(&format!("/containers/{id}/stats")));
         assert!(!allowed("/info"));
     }
+    #[test]
+    fn reuses_successful_metrics_and_does_not_cache_failures() {
+        let socket_path = std::env::temp_dir().join(format!(
+            "homelab-metrics-test-{}.sock", std::process::id()
+        ));
+        let listener = UnixListener::bind(&socket_path).unwrap();
+        let server = thread::spawn(move || {
+            for status in ["502 Bad Gateway", "200 OK"] {
+                let (mut client, _) = listener.accept().unwrap();
+                client.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
+                let mut reader = BufReader::new(&client);
+                let mut line = String::new();
+                reader.read_line(&mut line).unwrap();
+                assert_eq!(line, "GET /containers/json?all=1 HTTP/1.0\r\n");
+                loop {
+                    line.clear();
+                    if reader.read_line(&mut line).unwrap() == 0 || line == "\r\n" { break; }
+                }
+                write!(client, "HTTP/1.0 {status}\r\nContent-Length: 2\r\n\r\n[]").unwrap();
+            }
+        });
+        let cache: Cache = Arc::default();
+        let upstream = socket_path.to_str().unwrap();
+        assert!(cached(upstream, LIST, &cache).unwrap().starts_with(b"HTTP/1.0 502"));
+        let success = cached(upstream, LIST, &cache).unwrap();
+        assert!(success.starts_with(b"HTTP/1.0 200"));
+        server.join().unwrap();
+        fs::remove_file(socket_path).unwrap();
+        assert_eq!(cached(upstream, LIST, &cache).unwrap(), success);
+    }
+
 }
