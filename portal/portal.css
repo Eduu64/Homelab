@@ -166,7 +166,7 @@ body{background:var(--page)}
 @media(min-width:1050px){
   main{grid-template-columns:15rem minmax(0,1fr)}
   .bar{grid-row:1}
-  .portal-rail{grid-column:1;grid-row:2;position:sticky;top:1rem}
+  .portal-rail{grid-column:1;grid-row:2;align-self:stretch}
   .portal-rail .tabs{position:static}
   .portal-rail .service-list{display:flex;flex-direction:column;gap:.4rem}
   .portal-rail .service-card small{display:none}

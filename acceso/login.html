@@ -3,32 +3,44 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="dark">
+  <meta name="color-scheme" content="light">
   <title>Acceder · Homelab</title>
   <style>
+    :root{color-scheme:light;--green:#163b2e;--ink:#172b23;--muted:#465d51;--paper:#fcfdf9;--space:clamp(1.25rem,5vw,2rem)}
     *{box-sizing:border-box}
-    body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:1rem;background:#0b111c;color:#edf5fb;font:1rem/1.5 system-ui,sans-serif}
-    main{width:min(100%,28rem);padding:clamp(1.25rem,5vw,2.4rem);background:#151e2c;border:1px solid #536a7d;border-radius:14px}
-    h1{margin:0;font-size:clamp(1.65rem,6vw,2.25rem);line-height:1.12;letter-spacing:-.03em}
-    p{margin:.65rem 0 1.5rem;color:#c6d9e3}
-    form{display:grid;gap:.65rem}
-    label{font-weight:650}
-    input,button{width:100%;min-height:48px;padding:.65rem .85rem;border-radius:8px;font:inherit}
-    input{background:#0b111c;color:#fff;border:1px solid #8da3b4;letter-spacing:.25em;font-variant-numeric:tabular-nums}
-    button{margin-top:.25rem;background:#a2e8ce;color:#10271f;border:0;font-weight:700;cursor:pointer}
-    button:hover{background:#c9f3e5}
-    :focus-visible{outline:3px solid #f3cb86;outline-offset:3px}
+    body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:1rem;background:#eef1eb;color:var(--ink);font:1rem/1.55 system-ui,sans-serif}
+    main{width:min(100%,29rem);background:var(--paper);border:1px solid #bacabf;border-radius:16px;overflow:hidden}
+    header{display:grid;grid-template-columns:2.75rem minmax(0,1fr);align-items:center;gap:.9rem;padding:var(--space);background:var(--green);color:#f0f9f2}
+    .mark{display:grid;place-items:center;width:2.75rem;height:2.75rem;background:#285442;border-radius:10px}
+    h1{margin:0;font-size:clamp(1.55rem,6vw,2.1rem);line-height:1.12;letter-spacing:-.03em}
+    .entry{padding:var(--space)}
+    .entry>p{margin:0 0 1rem;color:var(--muted)}
+    form{display:grid;gap:.55rem}
+    label{font-weight:700}
+    input,button{width:100%;min-height:48px;padding:.65rem .9rem;border-radius:8px;font:inherit}
+    input{background:#fff;color:var(--ink);border:1px solid #738c7c;letter-spacing:.25em;font-variant-numeric:tabular-nums;font-weight:650}
+    .hint{margin:0;color:var(--muted);font-size:.875rem}
+    button{margin-top:.65rem;background:var(--green);color:#fff;border:1px solid transparent;font-weight:700;cursor:pointer}
+    button:hover{background:#2d654e}
+    :focus-visible{outline:3px solid #27694e;outline-offset:3px}
+    .entry>[role="alert"]{padding:.75rem .85rem;color:#842839;background:#fff0f2;border:1px solid #c1828b;border-radius:8px}
   </style>
 </head>
 <body>
   <main>
-    <h1>Acceder a Homelab</h1>
-    <p id="code-help">Introduce los seis dígitos de tu aplicación de autenticación.</p>
-    <form method="post" action="/_login">
-      <label for="code">Código de acceso</label>
-      <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" aria-describedby="code-help" required autofocus>
-      <button type="submit">Entrar</button>
-    </form>
+    <header>
+      <span class="mark" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="16" rx="4"/><path d="M6 13h3l2-4 3 7 2-3h2"/></svg></span>
+      <h1>Acceder a Homelab</h1>
+    </header>
+    <div class="entry">
+      <p>Introduce el código de seis dígitos de tu aplicación de autenticación.</p>
+      <form method="post" action="/_login">
+        <label for="code">Código de acceso</label>
+        <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" aria-describedby="code-help" required autofocus>
+        <p id="code-help" class="hint">Si el código ha caducado, usa el siguiente que aparezca en la aplicación.</p>
+        <button type="submit">Entrar</button>
+      </form>
+    </div>
   </main>
 </body>
 </html>
