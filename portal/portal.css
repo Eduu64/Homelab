@@ -137,7 +137,16 @@ body{background:var(--page)}
 .hero{background:var(--card);margin-top:1rem}
 .hero-content{min-height:0;padding:0}
 .hero h1{font-size:clamp(1.7rem,4vw,2.65rem)}
-.hero .stick{max-width:145px;min-width:0}
+.hero .stick{width:100%;max-width:290px;max-height:none;min-width:0}
+.hero>#last,.hero>#poweroff-status{display:block}
+.hero>#poweroff-status:empty{display:none}
+.hero-bottom{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.75rem 1rem;align-items:center}
+.hero-bottom .key-list{margin:0}
+.hero-actions{justify-content:flex-end}
+@media(max-width:50rem){
+  .hero-bottom{grid-template-columns:minmax(0,1fr)}
+  .hero-actions{justify-content:flex-start}
+}
 .action{background:#e8f0e9;color:var(--ink);border-color:#9bb2a2}
 .action[aria-disabled=true]{color:var(--soft)}
 .poweroff-button{background:#faeef0;border-color:#bf848e;color:#8f2337}
