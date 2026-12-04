@@ -9,6 +9,7 @@ Environment=METRICS_SOCKET=/run/homelab-docker-metrics/metrics.sock
 ExecStart=/usr/bin/python3 -I /usr/local/libexec/homelab-docker-metrics.py
 RuntimeDirectory=homelab-docker-metrics
 RuntimeDirectoryMode=0750
+RuntimeDirectoryPreserve=yes
 Restart=on-failure
 UMask=0007
 ProtectSystem=strict

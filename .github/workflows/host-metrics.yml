@@ -1,0 +1,20 @@
+name: Host metrics
+on:
+  pull_request:
+    paths:
+      - '**/*metrics*'
+      - 'install.sh'
+permissions: {contents: read}
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sh -n install.sh instalar-metricas-host.sh
+          docker compose -f compose.yml -f compose.metrics-host.yml config --no-env-resolution --quiet
+          ./instalar-metricas-host.sh
+          sudo systemd-analyze verify /etc/systemd/system/homelab-docker-metrics.service
+          sudo curl --retry 4 --retry-connrefused --unix-socket /run/homelab-docker-metrics/metrics.sock -fsS 'http://localhost/containers/json?all=1' | python3 -c 'import json,sys; assert isinstance(json.load(sys.stdin), list)'
+          status=$(sudo curl --unix-socket /run/homelab-docker-metrics/metrics.sock -sS -o /dev/null -w '%{http_code}' http://localhost/info)
+          test "$status" = 404
