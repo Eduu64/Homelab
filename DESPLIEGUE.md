@@ -39,3 +39,9 @@ Para volver al backend predeterminado ejecuta de nuevo el instalador sin HOMELAB
 En Linux con systemd, ejecuta `./instalar-metricas-host.sh` y luego `HOMELAB_HOST_METRICS=1 ./install.sh --tailscale` (omite --tailscale en modo LAN). El servicio local del host publica el mismo protocolo filtrado que Monitor ya usa. El instalador retira el acceso directo al socket Docker de los contenedores activos de métricas al detener el recolector anterior. El servicio del host conserva acceso a Docker. Elige un único modo de métricas: host, Rust o predeterminado.
 
 Verifica `systemctl status homelab-docker-metrics`, inventario, CPU, RAM, historial y un aviso de Discord. Al actualizar el código del recolector, repite el script de instalación del servicio. Para volver al modo predeterminado, repite el instalador sin HOMELAB_HOST_METRICS y, tras comprobar métricas, puedes detener la unidad del host con `sudo systemctl disable --now homelab-docker-metrics.service`.
+
+## Servicio de acceso
+
+Compose construye `acceso` como un binario Rust e incluye el formulario en la imagen. Se comunica con Nginx por la red interna `auth` y monta el mismo fichero TOTP con permiso de solo lectura. Las sesiones siguen viviendo en memoria y al recrear el contenedor se requiere iniciar sesión otra vez. El servicio atiende hasta 32 conexiones concurrentes. Cada conexión dispone de hasta cuatro segundos para enviar las cabeceras y, en el login, otros cuatro segundos para enviar el formulario.
+
+La construcción ejecuta las pruebas del backend. Con Rust instalado, puedes repetirlas desde la raíz con `cargo test --locked --manifest-path acceso/Cargo.toml`.

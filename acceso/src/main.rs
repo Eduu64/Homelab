@@ -1,0 +1,469 @@
+#![forbid(unsafe_code)]
+
+use axum::{
+    body::{to_bytes, Body},
+    extract::{Request, State},
+    http::{header, HeaderMap, HeaderValue, StatusCode},
+    response::{IntoResponse, Response},
+    routing::{get, post},
+    Router,
+};
+use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
+use data_encoding::BASE32;
+use hmac::{Hmac, Mac};
+use hyper::server::conn::http1;
+use hyper_util::{
+    rt::{TokioIo, TokioTimer},
+    service::TowerToHyperService,
+};
+use rand::{rngs::OsRng, RngCore};
+use sha1::Sha1;
+use std::{
+    collections::HashMap,
+    sync::{Arc, Mutex},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+};
+use subtle::ConstantTimeEq;
+
+const PAGE: &str = include_str!("../login.html");
+const SESSION: Duration = Duration::from_secs(3600);
+const WINDOW: Duration = Duration::from_secs(60);
+const REQUEST_TIMEOUT: Duration = Duration::from_secs(4);
+
+#[derive(Clone, Copy, Eq, Hash, PartialEq)]
+enum Scheme {
+    Lan,
+    Vpn,
+}
+
+impl Scheme {
+    fn from_headers(headers: &HeaderMap) -> Option<Self> {
+        match value(headers, "x-homelab-scheme") {
+            "https" => Some(Self::Lan),
+            "http" => Some(Self::Vpn),
+            _ => None,
+        }
+    }
+
+    fn cookie(self) -> &'static str {
+        match self {
+            Self::Lan => "hl_lan_session",
+            Self::Vpn => "hl_vpn_session",
+        }
+    }
+}
+
+struct Access {
+    key: Vec<u8>,
+    current_step: fn() -> u64,
+    ledger: Mutex<Ledger>,
+}
+
+#[derive(Default)]
+struct Ledger {
+    sessions: HashMap<(Scheme, String), Instant>,
+    last_step: Option<u64>,
+    failures: Vec<Instant>,
+}
+
+impl Ledger {
+    fn limited(&mut self, now: Instant) -> bool {
+        self.failures
+            .retain(|time| now.duration_since(*time) < WINDOW);
+        self.failures.len() >= 8
+    }
+
+    fn accept_code(&mut self, key: &[u8], step: u64, supplied: &str, now: Instant) -> bool {
+        if self.last_step.is_some_and(|last| step <= last)
+            || !bool::from(totp(key, step).as_bytes().ct_eq(supplied.as_bytes()))
+        {
+            self.failures.push(now);
+            return false;
+        }
+        self.last_step = Some(step);
+        true
+    }
+}
+
+fn totp(key: &[u8], step: u64) -> String {
+    let mut mac =
+        Hmac::<Sha1>::new_from_slice(key).expect("HMAC acepta claves de cualquier tamaño");
+    mac.update(&step.to_be_bytes());
+    let digest = mac.finalize().into_bytes();
+    let offset = usize::from(digest[19] & 15);
+    let value = u32::from_be_bytes(digest[offset..offset + 4].try_into().unwrap());
+    format!("{:06}", (value & 0x7fff_ffff) % 1_000_000)
+}
+
+fn step() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs()
+        / 30
+}
+
+fn value<'a>(headers: &'a HeaderMap, name: &str) -> &'a str {
+    headers
+        .get(name)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or_default()
+}
+
+fn reply(status: StatusCode, body: impl Into<Body>) -> Response {
+    (
+        status,
+        [
+            ("cache-control", "no-store"),
+            ("content-type", "text/html; charset=utf-8"),
+            ("content-security-policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'"),
+        ],
+        body.into(),
+    ).into_response()
+}
+
+fn check_session(access: &Access, headers: &HeaderMap, poweroff: bool) -> Response {
+    let Some(scheme) = Scheme::from_headers(headers) else {
+        return reply(StatusCode::UNAUTHORIZED, "");
+    };
+    let token = headers
+        .get_all(header::COOKIE)
+        .iter()
+        .filter_map(|v| v.to_str().ok())
+        .flat_map(|line| line.split(';'))
+        .filter_map(|part| part.trim().split_once('='))
+        .filter(|(name, _)| *name == scheme.cookie())
+        .map(|(_, token)| token)
+        .last();
+    let mut ledger = access.ledger.lock().unwrap();
+    let now = Instant::now();
+    if !token.is_some_and(|token| {
+        ledger
+            .sessions
+            .get(&(scheme, token.to_owned()))
+            .is_some_and(|expiry| *expiry > now)
+    }) {
+        return reply(StatusCode::UNAUTHORIZED, "");
+    }
+    if poweroff
+        && (ledger.limited(now)
+            || !ledger.accept_code(
+                &access.key,
+                (access.current_step)(),
+                value(headers, "x-homelab-poweroff-code"),
+                now,
+            ))
+    {
+        return reply(StatusCode::FORBIDDEN, "");
+    }
+    reply(StatusCode::NO_CONTENT, "")
+}
+
+async fn login(State(access): State<Arc<Access>>, request: Request) -> Response {
+    let headers = request.headers();
+    let Some(scheme) = Scheme::from_headers(headers) else {
+        return reply(StatusCode::FORBIDDEN, "");
+    };
+    let protocol = value(headers, "x-homelab-scheme");
+    let host = value(headers, "host");
+    if host.is_empty() || value(headers, "origin") != format!("{protocol}://{host}") {
+        return reply(StatusCode::FORBIDDEN, "");
+    }
+    if !value(headers, "content-type")
+        .split(';')
+        .next()
+        .unwrap_or_default()
+        .trim()
+        .eq_ignore_ascii_case("application/x-www-form-urlencoded")
+    {
+        return reply(StatusCode::UNSUPPORTED_MEDIA_TYPE, "");
+    }
+    let Ok(length) = value(headers, "content-length").parse::<usize>() else {
+        return reply(StatusCode::PAYLOAD_TOO_LARGE, "");
+    };
+    if !(1..=64).contains(&length) {
+        return reply(StatusCode::PAYLOAD_TOO_LARGE, "");
+    }
+    let body = match tokio::time::timeout(REQUEST_TIMEOUT, to_bytes(request.into_body(), 64)).await
+    {
+        Ok(Ok(body)) if body.len() == length && body.is_ascii() => body,
+        _ => return reply(StatusCode::BAD_REQUEST, ""),
+    };
+    let fields = form_urlencoded::parse(&body);
+    let supplied = fields
+        .filter(|(_, value)| !value.is_empty())
+        .find(|(name, _)| name == "code")
+        .map(|(_, value)| value)
+        .unwrap_or_default();
+    let mut ledger = access.ledger.lock().unwrap();
+    let now = Instant::now();
+    if ledger.limited(now) {
+        return reply(
+            StatusCode::TOO_MANY_REQUESTS,
+            "Espera un minuto para volver a intentarlo.",
+        );
+    }
+    if !ledger.accept_code(&access.key, (access.current_step)(), &supplied, now) {
+        return reply(
+            StatusCode::FORBIDDEN,
+            PAGE.replacen(
+                "<form",
+                "<p role=\"alert\">Introduce un nuevo c&#243;digo.</p><form",
+                1,
+            ),
+        );
+    }
+
+    ledger.sessions.retain(|_, expiry| *expiry > now);
+    let mut random = [0; 32];
+    OsRng.fill_bytes(&mut random);
+    let token = URL_SAFE_NO_PAD.encode(random);
+    let secure = if scheme == Scheme::Lan {
+        "; Secure"
+    } else {
+        ""
+    };
+    let cookie = format!(
+        "{}={token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=3600{secure}",
+        scheme.cookie()
+    );
+    ledger.sessions.insert((scheme, token), now + SESSION);
+    let mut response = reply(StatusCode::SEE_OTHER, "");
+    response
+        .headers_mut()
+        .insert(header::LOCATION, HeaderValue::from_static("/"));
+    response
+        .headers_mut()
+        .insert(header::SET_COOKIE, HeaderValue::from_str(&cookie).unwrap());
+    response
+}
+
+fn router(access: Arc<Access>) -> Router {
+    Router::new()
+        .route(
+            "/_login",
+            get(|| async { reply(StatusCode::OK, PAGE) }).merge(post(login)),
+        )
+        .route(
+            "/check",
+            get(
+                |State(access): State<Arc<Access>>, headers: HeaderMap| async move {
+                    check_session(&access, &headers, false)
+                },
+            ),
+        )
+        .route(
+            "/check-poweroff",
+            get(
+                |State(access): State<Arc<Access>>, headers: HeaderMap| async move {
+                    check_session(&access, &headers, true)
+                },
+            ),
+        )
+        .with_state(access)
+}
+
+#[tokio::main(flavor = "multi_thread", worker_threads = 2)]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let key = std::fs::read_to_string("/run/secrets/totp")?;
+    let key = BASE32.decode(key.trim().to_ascii_uppercase().as_bytes())?;
+    if key.len() < 20 {
+        return Err("Clave TOTP demasiado corta".into());
+    }
+    let access = Arc::new(Access {
+        key,
+        current_step: step,
+        ledger: Mutex::default(),
+    });
+    let listener = tokio::net::TcpListener::bind("0.0.0.0:9090").await?;
+    serve(listener, router(access)).await?;
+    Ok(())
+}
+
+async fn serve(listener: tokio::net::TcpListener, app: Router) -> std::io::Result<()> {
+    let slots = Arc::new(tokio::sync::Semaphore::new(32));
+    loop {
+        let permit = slots
+            .clone()
+            .acquire_owned()
+            .await
+            .expect("semaphore remains open");
+        let (stream, _) = listener.accept().await?;
+        let service = TowerToHyperService::new(app.clone());
+        tokio::spawn(async move {
+            let _permit = permit;
+            let _ = http1::Builder::new()
+                .timer(TokioTimer::new())
+                .header_read_timeout(REQUEST_TIMEOUT)
+                .keep_alive(false)
+                .serve_connection(TokioIo::new(stream), service)
+                .await;
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tower::ServiceExt;
+
+    const KEY: &[u8] = b"12345678901234567890";
+
+    fn fixture() -> Arc<Access> {
+        Arc::new(Access {
+            key: KEY.to_vec(),
+            current_step: || 1,
+            ledger: Mutex::default(),
+        })
+    }
+
+    fn login_request(origin: &str, body: String) -> Request {
+        Request::post("/_login")
+            .header("host", "homelab")
+            .header("origin", origin)
+            .header("x-homelab-scheme", "https")
+            .header("content-type", "application/x-www-form-urlencoded")
+            .header("content-length", body.len())
+            .body(Body::from(body))
+            .unwrap()
+    }
+
+    fn check(path: &str, scheme: &str, cookie: &str, code: &str) -> Request {
+        Request::get(path)
+            .header("x-homelab-scheme", scheme)
+            .header("cookie", cookie)
+            .header("x-homelab-poweroff-code", code)
+            .body(Body::empty())
+            .unwrap()
+    }
+
+    #[test]
+    fn known_code_and_shared_replay_protection() {
+        assert_eq!(totp(KEY, 1), "287082");
+        let mut ledger = Ledger::default();
+        let now = Instant::now();
+        assert!(ledger.accept_code(KEY, 1, "287082", now));
+        assert!(!ledger.accept_code(KEY, 1, "287082", now));
+        assert!(ledger.accept_code(KEY, 2, &totp(KEY, 2), now));
+    }
+
+    #[tokio::test]
+    async fn login_issues_secure_cookie_and_keeps_schemes_separate() {
+        let app = router(fixture());
+        let response = app
+            .clone()
+            .oneshot(login_request(
+                "https://homelab",
+                format!("code={}", totp(KEY, 1)),
+            ))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::SEE_OTHER);
+        assert_eq!(response.headers()[header::LOCATION], "/");
+        let cookie = response.headers()[header::SET_COOKIE].to_str().unwrap();
+        assert!(cookie.starts_with("hl_lan_session="));
+        assert!(cookie.contains("HttpOnly; SameSite=Strict; Path=/; Max-Age=3600; Secure"));
+        let session = cookie.split(';').next().unwrap();
+        for (scheme, expected) in [
+            ("https", StatusCode::NO_CONTENT),
+            ("http", StatusCode::UNAUTHORIZED),
+        ] {
+            let response = app
+                .clone()
+                .oneshot(check("/check", scheme, session, ""))
+                .await
+                .unwrap();
+            assert_eq!(response.status(), expected);
+        }
+    }
+
+    #[tokio::test]
+    async fn poweroff_needs_a_session_and_rejects_reuse() {
+        let access = fixture();
+        access
+            .ledger
+            .lock()
+            .unwrap()
+            .sessions
+            .insert((Scheme::Vpn, "fixture".into()), Instant::now() + SESSION);
+        let app = router(access);
+        let code = totp(KEY, 1);
+        for (cookie, status) in [
+            ("", StatusCode::UNAUTHORIZED),
+            ("hl_vpn_session=fixture", StatusCode::NO_CONTENT),
+            ("hl_vpn_session=fixture", StatusCode::FORBIDDEN),
+        ] {
+            let response = app
+                .clone()
+                .oneshot(check("/check-poweroff", "http", cookie, &code))
+                .await
+                .unwrap();
+            assert_eq!(response.status(), status);
+        }
+    }
+
+    #[tokio::test]
+    async fn login_checks_origin_body_limit_and_failure_budget() {
+        let app = router(fixture());
+        for (origin, body, status) in [
+            ("https://otro", "code=0".into(), StatusCode::FORBIDDEN),
+            (
+                "https://homelab",
+                "x".repeat(65),
+                StatusCode::PAYLOAD_TOO_LARGE,
+            ),
+        ] {
+            assert_eq!(
+                app.clone()
+                    .oneshot(login_request(origin, body))
+                    .await
+                    .unwrap()
+                    .status(),
+                status
+            );
+        }
+        for attempt in 0..9 {
+            let response = app
+                .clone()
+                .oneshot(login_request("https://homelab", "code=0".into()))
+                .await
+                .unwrap();
+            assert_eq!(
+                response.status(),
+                if attempt == 8 {
+                    StatusCode::TOO_MANY_REQUESTS
+                } else {
+                    StatusCode::FORBIDDEN
+                }
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn partial_request_does_not_block_another_connection() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        use tokio::net::{TcpListener, TcpStream};
+
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = tokio::spawn(serve(listener, router(fixture())));
+
+        let mut partial = TcpStream::connect(address).await.unwrap();
+        partial
+            .write_all(b"GET /check HTTP/1.1\r\nHost: homelab\r\n")
+            .await
+            .unwrap();
+        let mut ready = TcpStream::connect(address).await.unwrap();
+        ready
+            .write_all(b"GET /check HTTP/1.0\r\nHost: homelab\r\nX-Homelab-Scheme: https\r\n\r\n")
+            .await
+            .unwrap();
+        let mut response = Vec::new();
+        tokio::time::timeout(Duration::from_secs(2), ready.read_to_end(&mut response))
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(response.starts_with(b"HTTP/1.0 401"));
+        server.abort();
+    }
+}
