@@ -7,7 +7,7 @@ import socket
 from http.server import BaseHTTPRequestHandler
 
 DAEMON = '/var/run/docker.sock'
-RELAY = '/run/monitor-docker/metrics.sock'
+RELAY = os.getenv('METRICS_SOCKET', '/run/monitor-docker/metrics.sock')
 MAX_RESPONSE = 4 * 1024 * 1024
 CONTAINER = re.compile(r'/containers/[0-9a-f]{64}/(json|stats\?stream=false)')
 
