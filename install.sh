@@ -7,6 +7,9 @@ case "${1:-}" in
  --tailscale) set -- -f compose.yml -f compose.tailscale.yml ;;
  *) echo 'Uso: sh install.sh [--tailscale]' >&2; exit 2 ;;
 esac
+if [ "${HOMELAB_RUST_METRICS:-0}" = 1 ]; then
+ set -- "$@" -f compose.metrics-rust.yml
+fi
 if [ -z "${HOMELAB_LAN_IP:-}" ]; then
  HOMELAB_LAN_IP=$(ip -4 route get 1.1.1.1 | awk '{for(i=1;i<NF;i++) if($i=="src"){print $(i+1);exit}}')
 fi
@@ -54,6 +57,9 @@ if docker inspect pcmonitor >/dev/null 2>&1 && [ ! -s observabilidad/history-vol
  echo "Detectado Monitor anterior: ejecuta ./migrar-monitor.sh antes de instalar." >&2; exit 1
 fi
 docker compose "$@" build docker-metrics
+if [ "${HOMELAB_RUST_METRICS:-0}" = 1 ]; then
+ docker compose "$@" build metrics-cache
+fi
 docker compose "$@" up -d
 docker compose "$@" exec -T proxy nginx -t
 docker compose "$@" exec -T proxy nginx -s reload

@@ -24,4 +24,11 @@ Configura TAILSCALE_IMAGE (imagen oficial fijada por digest) y una clave etiquet
 
 Ejecuta `git pull --ff-only origin main` y repite el instalador con el mismo modo LAN o Tailscale. Comprueba login LAN y VPN, un informe de Discord y el acceso a cada app. Para migrar un Monitor independiente, conserva una copia del historial y usa `./migrar-monitor.sh /ruta/al/Monitor --tailscale` (omite la opción si solo usas LAN).
 
-El WAF empieza en detección. Valida PDF, LaTeX y los avisos antes de activar el bloqueo. Consulta [WAF](WAF.md) y [privacidad](PRIVACIDAD.md). El recolector en producción sigue siendo Python y conserva el socket Docker. La migración a Rust y la reducción de autoridad necesitan una implementación y verificación independientes.
+El WAF empieza en detección. Valida PDF, LaTeX y los avisos antes de activar el bloqueo. Consulta [WAF](WAF.md) y [privacidad](PRIVACIDAD.md). El recolector predeterminado sigue siendo Python y conserva el socket Docker.
+
+
+## Caché Rust opcional
+
+Para probar en un entorno de ensayo ejecuta `HOMELAB_RUST_METRICS=1 ./install.sh --tailscale` (omite --tailscale en modo LAN). El instalador conserva el recolector Docker existente. El proceso de caché carece de red y de acceso directo al socket Docker. Comprueba inventario, CPU, RAM, historial y un aviso de Discord.
+
+Para volver al backend predeterminado ejecuta de nuevo el instalador sin HOMELAB_RUST_METRICS y con el modo de LAN o Tailscale habitual. Para detener solo el servicio de caché tras volver, usa `docker compose -f compose.yml -f compose.metrics-rust.yml stop metrics-cache`. Conserva los volúmenes del historial. No uses down -v. Consulta [el detalle del módulo](observabilidad/cache-rust/README.md).
