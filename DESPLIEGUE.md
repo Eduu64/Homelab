@@ -32,3 +32,10 @@ El WAF empieza en detección. Valida PDF, LaTeX y los avisos antes de activar el
 Para probar en un entorno de ensayo ejecuta `HOMELAB_RUST_METRICS=1 ./install.sh --tailscale` (omite --tailscale en modo LAN). El instalador conserva el recolector Docker existente. El proceso de caché carece de red y de acceso directo al socket Docker. Comprueba inventario, CPU, RAM, historial y un aviso de Discord.
 
 Para volver al backend predeterminado ejecuta de nuevo el instalador sin HOMELAB_RUST_METRICS y con el modo de LAN o Tailscale habitual. Para detener solo el servicio de caché tras volver, usa `docker compose -f compose.yml -f compose.metrics-rust.yml stop metrics-cache`. Conserva los volúmenes del historial. No uses down -v. Consulta [el detalle del módulo](observabilidad/cache-rust/README.md).
+
+
+## Métricas sin docker.sock en los contenedores
+
+En Linux con systemd, ejecuta `./instalar-metricas-host.sh` y luego `HOMELAB_HOST_METRICS=1 ./install.sh --tailscale` (omite --tailscale en modo LAN). El servicio local del host publica el mismo protocolo filtrado que Monitor ya usa. El instalador retira el acceso directo al socket Docker de los contenedores activos de métricas al detener el recolector anterior. El servicio del host conserva acceso a Docker. Elige un único modo de métricas: host, Rust o predeterminado.
+
+Verifica `systemctl status homelab-docker-metrics`, inventario, CPU, RAM, historial y un aviso de Discord. Al actualizar el código del recolector, repite el script de instalación del servicio. Para volver al modo predeterminado, repite el instalador sin HOMELAB_HOST_METRICS y, tras comprobar métricas, puedes detener la unidad del host con `sudo systemctl disable --now homelab-docker-metrics.service`.
