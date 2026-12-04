@@ -6,6 +6,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: bash -n backup.sh actualizar-homelab.sh
-      - run: sh -n networks.sh install.sh update.sh doctor.sh
+      - run: |
+          set -e
+          for script in backup.sh actualizar-homelab.sh; do
+            bash -n "$script"
+          done
+          for script in networks.sh install.sh update.sh doctor.sh; do
+            sh -n "$script"
+          done
       - run: docker compose config --quiet
