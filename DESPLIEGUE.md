@@ -42,6 +42,10 @@ Verifica `systemctl status homelab-docker-metrics`, inventario, CPU, RAM, histor
 
 ## Servicio de acceso
 
-Compose construye `acceso` como un binario Rust e incluye el formulario en la imagen. Se comunica con Nginx por la red interna `auth` y monta el mismo fichero TOTP con permiso de solo lectura. Las sesiones siguen viviendo en memoria y al recrear el contenedor se requiere iniciar sesión otra vez. El servicio atiende hasta 32 conexiones concurrentes. Cada conexión dispone de hasta cuatro segundos para enviar las cabeceras y, en el login, otros cuatro segundos para enviar el formulario.
+Compose construye `acceso` como un binario Rust e incluye el formulario en la imagen. Se comunica con Nginx por la red interna `auth` y monta el mismo fichero TOTP con permiso de solo lectura. Las sesiones siguen viviendo en memoria y al recrear el contenedor se requiere iniciar sesión otra vez.
+
+- La sesión dura 8 horas por defecto. Cámbialo con `ACCESO_SESION_HORAS` (de 1 a 168) en el `.env` de la raíz y repite el instalador. El botón **Cerrar sesión** del portal la revoca en todas las apps.
+- Se acepta el código actual y el inmediatamente anterior, para que no falle si cambia mientras lo escribes. Cada código vale una sola vez.
+- Tras 10 códigos erróneos en 15 minutos se bloquean los intentos hasta que pase la ventana. El formulario se envía solo al completar los seis dígitos y admite pegar el código con espacio. El servicio atiende hasta 32 conexiones concurrentes. Cada conexión dispone de hasta cuatro segundos para enviar las cabeceras y, en el login, otros cuatro segundos para enviar el formulario.
 
 La construcción ejecuta las pruebas del backend. Con Rust instalado, puedes repetirlas desde la raíz con `cargo test --locked --manifest-path acceso/Cargo.toml`.

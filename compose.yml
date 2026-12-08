@@ -22,6 +22,10 @@ services:
     - ./portal:/srv/portal:ro
     mem_limit: 192m
     pids_limit: 32
+    # Nginx solo necesita cambiar a su usuario sin privilegios y preparar sus
+    # directorios temporales; el resto de capacidades de root sobran.
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID, NET_BIND_SERVICE, DAC_READ_SEARCH]
     security_opt:
     - no-new-privileges:true
     logging:
@@ -64,6 +68,14 @@ services:
     restart: unless-stopped
     mem_limit: 40m
     pids_limit: 12
+    environment:
+    # Horas que dura la sesión tras introducir el código TOTP (1-168).
+    - ACCESO_SESION_HORAS=${ACCESO_SESION_HORAS:-8}
+    logging:
+      driver: json-file
+      options:
+        max-size: 1m
+        max-file: '2'
     networks: [auth]
     volumes:
       - ./private-access/totp:/run/secrets/totp:ro

@@ -304,3 +304,12 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('offline', () => { status(); scheduleRefresh(); });
 window.addEventListener('online', refreshVisible);
 refreshVisible();
+$('logout').addEventListener('click', async () => {
+  const button = $('logout');
+  button.setAttribute('aria-disabled', 'true');
+  button.textContent = 'Cerrando…';
+  try {
+    await fetch('/_logout', {method: 'POST', cache: 'no-store', signal: AbortSignal.timeout(4500)});
+  } catch {}
+  location.replace('/_login');
+});

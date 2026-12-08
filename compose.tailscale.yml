@@ -3,6 +3,14 @@ services:
     image: nginx:stable-alpine
     restart: unless-stopped
     security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID]
+    pids_limit: 16
+    logging:
+      driver: json-file
+      options:
+        max-size: 1m
+        max-file: '2'
     volumes:
       - ./tailscale/relay.conf:/etc/nginx/nginx.conf:ro
     networks:
@@ -30,6 +38,14 @@ services:
       TS_STATE_DIR: /var/lib/tailscale
       TS_EXTRA_ARGS: "--accept-routes=false --advertise-tags=tag:homelab"
       TS_SERVE_CONFIG: /config/serve.json
+      # Límite blando del recolector de Go: devuelve memoria antes sin matar el proceso.
+      GOMEMLIMIT: ${TAILSCALE_GOMEMLIMIT:-48MiB}
+    pids_limit: 128
+    logging:
+      driver: json-file
+      options:
+        max-size: 1m
+        max-file: '2'
     volumes:
       - tailscale-state:/var/lib/tailscale
       - ./tailscale:/config:ro
