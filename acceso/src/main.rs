@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+mod bloqueos;
+
 use axum::{
     body::{to_bytes, Body},
     extract::{Request, State},
@@ -64,6 +66,55 @@ struct Access {
     current_step: fn() -> u64,
     session: Duration,
     ledger: Mutex<Ledger>,
+    blocklist: Arc<Mutex<bloqueos::Blocklist>>,
+}
+
+/// Responde 403 si CrowdSec ha bloqueado la IP del cliente (la pasa Nginx).
+fn banned(access: &Access, headers: &HeaderMap) -> bool {
+    let ip = value(headers, "x-real-ip");
+    !ip.is_empty()
+        && access
+            .blocklist
+            .lock()
+            .unwrap()
+            .blocked(ip, Instant::now())
+            .is_some()
+}
+
+fn blocked_page() -> Response {
+    reply(
+        StatusCode::FORBIDDEN,
+        PAGE.replacen(
+            "<form",
+            "<p role=\"alert\">Esta direcci&#243;n est&#225; bloqueada temporalmente por actividad sospechosa.</p><form hidden",
+            1,
+        ),
+    )
+}
+
+fn security_status(access: &Access) -> Response {
+    let now = Instant::now();
+    let list = access.blocklist.lock().unwrap();
+    let active = list.active(now);
+    let body = serde_json::json!({
+        "enabled": list.enabled,
+        "synced": list.last_sync.map(|time| now.duration_since(time).as_secs()),
+        "count": active.len(),
+        "blocked": active.iter().take(50).map(|(value, decision)| serde_json::json!({
+            "value": value,
+            "reason": decision.reason,
+            "remaining": decision.until.duration_since(now).as_secs(),
+        })).collect::<Vec<_>>(),
+    });
+    (
+        StatusCode::OK,
+        [
+            ("cache-control", "no-store"),
+            ("content-type", "application/json"),
+        ],
+        body.to_string(),
+    )
+        .into_response()
 }
 
 #[derive(Default)]
@@ -188,6 +239,9 @@ fn check_session(access: &Access, headers: &HeaderMap, poweroff: bool) -> Respon
     let Some(scheme) = Scheme::from_headers(headers) else {
         return reply(StatusCode::UNAUTHORIZED, "");
     };
+    if banned(access, headers) {
+        return reply(StatusCode::FORBIDDEN, "");
+    }
     let token = session_token(headers, scheme);
     let mut ledger = access.ledger.lock().unwrap();
     let now = Instant::now();
@@ -218,6 +272,9 @@ async fn login(State(access): State<Arc<Access>>, request: Request) -> Response 
     let Some(scheme) = Scheme::from_headers(headers) else {
         return reply(StatusCode::FORBIDDEN, "");
     };
+    if banned(&access, headers) {
+        return blocked_page();
+    }
     if !same_origin(headers) {
         return reply(StatusCode::FORBIDDEN, "");
     }
@@ -330,7 +387,16 @@ fn router(access: Arc<Access>) -> Router {
     Router::new()
         .route(
             "/_login",
-            get(|| async { reply(StatusCode::OK, PAGE) }).merge(post(login)),
+            get(
+                |State(access): State<Arc<Access>>, headers: HeaderMap| async move {
+                    if banned(&access, &headers) {
+                        blocked_page()
+                    } else {
+                        reply(StatusCode::OK, PAGE)
+                    }
+                },
+            )
+            .merge(post(login)),
         )
         .route(
             "/_logout",
@@ -347,6 +413,10 @@ fn router(access: Arc<Access>) -> Router {
                     check_session(&access, &headers, false)
                 },
             ),
+        )
+        .route(
+            "/seguridad",
+            get(|State(access): State<Arc<Access>>| async move { security_status(&access) }),
         )
         .route(
             "/check-poweroff",
@@ -371,7 +441,17 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         current_step: step,
         session: session_duration(std::env::var("ACCESO_SESION_HORAS").ok().as_deref()),
         ledger: Mutex::default(),
+        blocklist: Arc::default(),
     });
+    // CrowdSec es opcional: sin clave, el acceso funciona igual sin bloqueos.
+    if let Ok(key) = std::fs::read_to_string("/run/secrets/crowdsec") {
+        let key = key.trim().to_owned();
+        if !key.is_empty() {
+            let address =
+                std::env::var("CROWDSEC_LAPI").unwrap_or_else(|_| "10.213.118.2:8080".into());
+            bloqueos::spawn(access.blocklist.clone(), address, key);
+        }
+    }
     let listener = tokio::net::TcpListener::bind("0.0.0.0:9090").await?;
     serve(listener, router(access)).await?;
     Ok(())
@@ -412,6 +492,7 @@ mod tests {
             current_step: || 1,
             session: Duration::from_secs(3600),
             ledger: Mutex::default(),
+            blocklist: Arc::default(),
         })
     }
 
@@ -522,6 +603,52 @@ mod tests {
             .insert("sec-fetch-site", HeaderValue::from_static("same-origin"));
         let response = router(fixture()).oneshot(request).await.unwrap();
         assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    }
+
+    #[tokio::test]
+    async fn crowdsec_ban_blocks_login_and_session_checks() {
+        let access = fixture();
+        access.blocklist.lock().unwrap().apply(
+            &serde_json::json!({"new": [{"value": "192.168.1.66", "scope": "Ip", "type": "ban", "duration": "1h"}]}),
+            Instant::now(),
+        );
+        access.ledger.lock().unwrap().sessions.insert(
+            (Scheme::Lan, "abc".into()),
+            Instant::now() + Duration::from_secs(3600),
+        );
+        let app = router(access);
+        let mut request = check("/check", "https", "hl_lan_session=abc", "");
+        request
+            .headers_mut()
+            .insert("x-real-ip", HeaderValue::from_static("192.168.1.66"));
+        assert_eq!(
+            app.clone().oneshot(request).await.unwrap().status(),
+            StatusCode::FORBIDDEN
+        );
+        let mut request = login_request("https://homelab", format!("code={}", totp(KEY, 1)));
+        request
+            .headers_mut()
+            .insert("x-real-ip", HeaderValue::from_static("192.168.1.66"));
+        assert_eq!(
+            app.clone().oneshot(request).await.unwrap().status(),
+            StatusCode::FORBIDDEN
+        );
+        let mut request = check("/check", "https", "hl_lan_session=abc", "");
+        request
+            .headers_mut()
+            .insert("x-real-ip", HeaderValue::from_static("192.168.1.20"));
+        assert_eq!(
+            app.clone().oneshot(request).await.unwrap().status(),
+            StatusCode::NO_CONTENT
+        );
+        let status = app
+            .oneshot(Request::get("/seguridad").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        let body = to_bytes(status.into_body(), 4096).await.unwrap();
+        let body: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(body["count"], 1);
+        assert_eq!(body["blocked"][0]["value"], "192.168.1.66");
     }
 
     #[tokio::test]

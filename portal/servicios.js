@@ -256,6 +256,7 @@ function draw(d) {
   const discord=d.discord.last===null?'Sin envíos comprobados':d.discord.ok?'Último envío correcto':'Último envío fallido';
   $('discord-summary').textContent='Discord · '+discord;
   rows('discord-info',[['Estado',discord,d.discord.ok?'good':''],['Último intento',d.discord.last===null?'—':timeLabel(d.discord.last*1000)],['Avisos SSH',config.sshDiscord?'Activados':'Desactivados'],['Informe',config.reportMinutes? 'Cada '+config.reportMinutes+' min':'Desactivado']]);
+  drawSecurity(d.security);
   syncSettings(config);
   for(const id of Object.keys(chartSeries))drawChart(id,d);
   status();
@@ -339,3 +340,36 @@ $('logout').addEventListener('click', async () => {
   } catch {}
   location.replace('/_login');
 });
+const dateTime=seconds=>new Date(seconds*1000).toLocaleString('es',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+const hours=seconds=>seconds>=3600?Math.round(seconds/3600)+' h':Math.max(1,Math.round(seconds/60))+' min';
+function drawSecurity(security){
+  const trivy=security?.trivy, drive=security?.drive;
+  if(trivy){
+    $('trivy-state').textContent='Último análisis: '+dateTime(trivy.scanned)+' · '+trivy.critical+' críticas, '+trivy.high+' altas (con parche disponible)';
+    table('trivy',['Imagen','Críticas','Altas','Principales'],trivy.images.map(i=>[
+      i.image, i.error?{text:'Error',className:'state-pill warn'}:{text:String(i.critical),className:'state-pill '+(i.critical?'down':'good')},
+      i.error?'—':String(i.high), i.error||i.top.map(v=>v.id+' ('+v.pkg+(v.fixed?' → '+v.fixed:'')+')').join(', ')||'—']));
+  }
+  if(drive){
+    $('drive-state').textContent=drive.quarantined?drive.quarantined+' archivo(s) en cuarentena':'Ningún archivo en cuarentena';
+    table('quarantine',['Fecha','Archivo','Motivo'],drive.last.map(e=>[dateTime(e.time),e.name,e.reason]));
+  }
+}
+let bansBusy=false;
+async function refreshBans(){
+  if(bansBusy||document.hidden)return;
+  bansBusy=true;
+  try{
+    const r=await fetch('/api/seguridad',{cache:'no-store',signal:AbortSignal.timeout(4500)});
+    if(!r.ok)throw Error(r.status);
+    const data=await r.json();
+    $('bans-state').textContent=!data.enabled?'CrowdSec no está configurado.':data.synced==null?'Esperando a CrowdSec…':
+      data.count?data.count+' IP(s) bloqueadas. Para desbloquear: docker compose exec crowdsec cscli decisions delete --ip IP':'Ninguna IP bloqueada.';
+    $('security-summary').textContent='CrowdSec · '+(data.enabled&&data.synced!=null&&data.synced<60?'activo':'sin conexión');
+    table('bans',['IP','Motivo','Queda'],data.blocked.map(b=>[b.value,b.reason,hours(b.remaining)]));
+  }catch{
+    $('bans-state').textContent='No se pudo consultar CrowdSec.';
+  }finally{bansBusy=false;}
+}
+refreshBans();
+setInterval(refreshBans,30000);

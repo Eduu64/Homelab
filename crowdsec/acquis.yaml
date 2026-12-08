@@ -1,0 +1,7 @@
+# Nginx envía access_log y error_log (incluidos los avisos de ModSecurity)
+# por syslog dentro de la red interna "seguridad": nada se escribe en disco.
+source: syslog
+listen_addr: 0.0.0.0
+listen_port: 4242
+labels:
+  type: syslog

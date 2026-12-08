@@ -49,3 +49,31 @@ Compose construye `acceso` como un binario Rust e incluye el formulario en la im
 - Tras 10 códigos erróneos en 15 minutos se bloquean los intentos hasta que pase la ventana. El formulario se envía solo al completar los seis dígitos y admite pegar el código con espacio. El servicio atiende hasta 32 conexiones concurrentes. Cada conexión dispone de hasta cuatro segundos para enviar las cabeceras y, en el login, otros cuatro segundos para enviar el formulario.
 
 La construcción ejecuta las pruebas del backend. Con Rust instalado, puedes repetirlas desde la raíz con `cargo test --locked --manifest-path acceso/Cargo.toml`.
+
+## Seguridad: CrowdSec, Trivy y cuarentena de Drive-PDF
+
+Todo cabe en un presupuesto de **800 MB** de RAM. La suma de límites duros es de 488 MB en modo LAN y de 616 MB con Tailscale. Trivy añade 160 MB solo mientras analiza. El uso real es bastante menor: CrowdSec ronda los 45 MB.
+
+### CrowdSec (permanente)
+
+- Corre en un contenedor sin capacidades de Linux, con tope de 128 MB y **sin salida a internet**. Los escenarios (Nginx, ModSecurity, sondeos HTTP, CVE y fuerza bruta del TOTP) se descargan al construir la imagen con `./install.sh`. No usa la API central, así que tus IPs no salen del equipo. Para actualizar los escenarios basta con repetir el instalador.
+- Nginx le envía el registro de accesos y los avisos de ModSecurity por syslog (UDP) dentro de la red interna `seguridad`. No se escribe nada en la eMMC.
+- El bloqueo lo aplica el servicio `acceso`, que consulta las decisiones cada 10 s. Una IP bloqueada recibe 403 en el portal y en todas las apps. Si CrowdSec se cae, se mantiene la última lista.
+- Nunca se bloquea el relé de Tailscale (10.213.119.0/29), porque por él entra todo el tráfico de la VPN. Sí se bloquean las IPs de la LAN: se ha quitado la lista blanca de IPs privadas que CrowdSec trae por defecto.
+- Las IPs bloqueadas se ven en la pestaña **Seguridad** del portal.
+- Para desbloquear una IP: `docker compose exec crowdsec cscli decisions delete --ip 192.168.1.X`.
+- Para ver las alertas: `docker compose exec crowdsec cscli alerts list`.
+
+### Trivy (semanal)
+
+Ejecuta `./instalar-trivy.sh` una vez. Crea un temporizador de systemd que lanza Trivy los domingos a las 18:00. Si el equipo estaba apagado a esa hora, lo lanza en el siguiente arranque, con un margen de hasta 30 minutos.
+
+- El análisis está aislado: Trivy **no recibe el socket de Docker**. Cada imagen se exporta con `docker save` y se analiza en un contenedor sin red, sin capacidades, con la raíz de solo lectura y con un tope de 160 MB (variable `TRIVY_MEMORY`). Solo el paso que descarga la base de vulnerabilidades tiene red.
+- La imagen de Trivy está fijada por digest (0.77.0, posterior a las versiones comprometidas en marzo de 2026). Se cambia con `TRIVY_IMAGE`.
+- La base de vulnerabilidades ocupa unos 3,3 GB en el volumen `homelab-trivy-cache`.
+- El resumen se guarda en `seguridad/trivy.json`. Monitor lo muestra en el portal y avisa por Discord si un análisis nuevo encuentra vulnerabilidades críticas con parche disponible.
+- Para lanzarlo a mano: `sudo systemctl start homelab-trivy.service`.
+
+### Cuarentena de Drive-PDF
+
+Si existe `../Drive-PDF/estado` (o la ruta de `HOMELAB_DRIVE_ESTADO`), el instalador monta en Monitor, en solo lectura, el fichero `cuarentena.json` que escribe Drive-PDF. El portal muestra los PDF apartados y Monitor avisa por Discord de cada archivo nuevo. La carpeta de cuarentena nunca se monta ni se incluye en las copias de seguridad.

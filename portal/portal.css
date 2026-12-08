@@ -188,3 +188,5 @@ body{background:var(--page)}
   .portal-rail .service-card{min-height:52px}
   .portal-rail .service-list .service-card:last-child:nth-child(odd){grid-column:1/-1}
 }
+.sub{font-size:.95rem;margin:1.4rem 0 .2rem}
+.state-pill.down{color:var(--red)}.state-pill.good{color:var(--green)}.state-pill.warn{color:var(--orange)}

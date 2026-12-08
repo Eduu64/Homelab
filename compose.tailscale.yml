@@ -41,6 +41,8 @@ services:
       # Límite blando del recolector de Go: devuelve memoria antes sin matar el proceso.
       GOMEMLIMIT: ${TAILSCALE_GOMEMLIMIT:-48MiB}
     pids_limit: 128
+    mem_limit: 96m
+    memswap_limit: 96m
     logging:
       driver: json-file
       options:

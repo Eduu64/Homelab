@@ -964,6 +964,7 @@ def main():
     from dashboard import Dashboard
     from monitor_settings import MonitorSettings
     from ssh_activity import SSHActivity
+    from seguridad import SecurityState
 
     ssh = SSHActivity(os.getenv("SSH_AUTH_LOG", "/host/var/log/auth.log"))
     settings_store = MonitorSettings({
@@ -973,6 +974,7 @@ def main():
         "discordChart": os.getenv("DISCORD_CHART", "1") == "1",
     }, SHUTDOWN_TEMP)
     os_name = distro_name()
+    security = SecurityState()
 
     def ssh_notice(count):
         if settings_store.values["sshDiscord"]:
@@ -1056,11 +1058,16 @@ def main():
                     send_embed(ALERT_CHANNEL, title, desc, C_WARN, fields, footer="Protección térmica",
                                mention=True, image=image, image_description="Temperatura máxima reciente y umbrales configurados.")
 
+        security_snapshot = security.snapshot()
+        for title, desc in security.alerts(security_snapshot):
+            notify(f"🛡️ {HOST} — {title}", desc[:1500], [], color=C_ALERT)
+
         try:
             if dashboard is not None:
                 dashboard.tick(temps, mem_info, _cpu_lines, host_ips, disk_list, docker_list, ct_name, ct_state, HOST, uptime_secs, ssh.snapshot,
                                os_name=os_name, format_uptime=fmt_uptime, format_size=fmt_size,
-                               discord=dict(DISCORD_STATUS), settings=settings, stats=ct_stats if DOCKER_STATS else None)
+                               discord=dict(DISCORD_STATUS), settings=settings, stats=ct_stats if DOCKER_STATS else None,
+                               security=security_snapshot)
         except Exception as e:
             log(f"Panel: {e}")
 

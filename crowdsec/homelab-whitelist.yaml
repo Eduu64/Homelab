@@ -1,0 +1,11 @@
+name: homelab/whitelist
+description: "Nunca bloquear el relé interno de Tailscale ni la propia máquina"
+whitelist:
+  reason: "Tráfico interno del Homelab"
+  ip:
+    - "127.0.0.1"
+    - "::1"
+  cidr:
+    # Todo el tráfico de Tailscale llega desde el relé; bloquearlo cortaría
+    # el acceso VPN entero. Tailscale ya limita quién puede llegar.
+    - "10.213.119.0/29"
