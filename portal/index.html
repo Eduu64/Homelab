@@ -39,6 +39,7 @@
 <circle cx="225" cy="35" r="9" fill="#101a27" stroke="#596c81"/><circle class="light" cx="225" cy="35" r="19" fill="url(#led-glow)"/><circle class="light" cx="225" cy="35" r="4" fill="#bceaff"/>
 <circle class="state-dot" cx="40" cy="99" r="4"/>
 </g></svg></div><small id="last">Sin lecturas</small>
+<p id="status-reason" class="status-reason" hidden></p>
 <small id="poweroff-status" role="status"></small>
 <dialog id="poweroff-dialog" aria-labelledby="poweroff-title">
 <h2 id="poweroff-title">Apagar el Intel Compute Stick</h2>
@@ -49,8 +50,8 @@
 <p id="poweroff-error" role="status"></p>
 <div class="poweroff-actions"><button type="button" class="action" id="poweroff-cancel" autofocus>Cancelar</button><button type="submit" class="action poweroff-button" id="poweroff-confirm">Confirmar apagado</button></div>
 </form>
-</dialog><div class="hero-bottom"><ul class="key-list" aria-label="Leyenda del indicador">
-<li><span class="key blue">Azul</span> · operativo</li><li><span class="key orange">Ámbar</span> · temperatura alta o Docker degradado</li><li><span class="key red">Rojo</span> · el panel no conecta</li><li><span class="key gray">Gris</span> · datos sin actualizar</li></ul>
+</dialog><div class="hero-bottom"><details class="legend"><summary>Qué significa cada color</summary><ul class="key-list" aria-label="Leyenda del indicador">
+<li><span class="key blue">Azul</span> · operativo</li><li><span class="key orange">Ámbar</span> · temperatura alta o Docker degradado</li><li><span class="key red">Rojo</span> · el panel no conecta</li><li><span class="key gray">Gris</span> · datos sin actualizar</li></ul></details>
 <div class="hero-actions"><button type="button" class="action" id="refresh" aria-disabled="false">Actualizar ahora</button><button type="button" class="action poweroff-button" id="poweroff" disabled>Apagar equipo</button></div></div></div>
 <div class="overview-grid"><section class="resource-panel"><div class="section-head"><h2>Recursos del sistema</h2><small id="interval">Lectura cada 10 s</small></div>
 <div class="grid" id="metrics">
