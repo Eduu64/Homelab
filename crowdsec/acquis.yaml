@@ -5,3 +5,11 @@ listen_addr: 0.0.0.0
 listen_port: 4242
 labels:
   type: syslog
+---
+# Inicios de sesión SSH del propio servidor (solo lectura). Las decisiones
+# contra SSH las aplica el cortafuegos del host: ./instalar-bloqueo-ssh.sh
+source: file
+filenames:
+  - /host/var/log/auth.log
+labels:
+  type: syslog

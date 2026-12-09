@@ -19,7 +19,7 @@ use tokio::{
 };
 
 /// Tope de entradas guardadas: protege la memoria del contenedor (40 MB).
-const MAX_DECISIONS: usize = 4096;
+const MAX_DECISIONS: usize = 20_000;
 const MAX_RESPONSE: usize = 2 * 1024 * 1024;
 const POLL: Duration = Duration::from_secs(10);
 const TIMEOUT: Duration = Duration::from_secs(5);
@@ -34,6 +34,8 @@ pub struct Decision {
 pub struct Blocklist {
     /// Clave: IP o rango CIDR tal como lo envía CrowdSec.
     entries: HashMap<String, Decision>,
+    /// Claves con "/" (rangos CIDR), para no recorrer todo el mapa en cada petición.
+    ranges: Vec<String>,
     pub last_sync: Option<Instant>,
     pub enabled: bool,
 }
@@ -98,10 +100,15 @@ impl Blocklist {
             IpAddr::V6(v6) => v6.to_ipv4_mapped().map(IpAddr::V4).unwrap_or(ip),
             other => other,
         };
-        self.entries
+        let alive = |decision: &&Decision| decision.until > now;
+        if let Some(decision) = self.entries.get(&ip.to_string()).filter(alive) {
+            return Some(decision);
+        }
+        self.ranges
             .iter()
-            .find(|(range, decision)| decision.until > now && contains(range, ip))
-            .map(|(_, decision)| decision)
+            .filter(|range| contains(range, ip))
+            .filter_map(|range| self.entries.get(range))
+            .find(alive)
     }
 
     pub fn active(&self, now: Instant) -> Vec<(String, Decision)> {
@@ -111,7 +118,13 @@ impl Blocklist {
             .filter(|(_, decision)| decision.until > now)
             .map(|(value, decision)| (value.clone(), decision.clone()))
             .collect();
-        list.sort_by(|a, b| b.1.until.cmp(&a.1.until));
+        // Primero lo detectado en este equipo; las listas importadas, al final.
+        list.sort_by(|a, b| {
+            let imported = |d: &Decision| d.reason.starts_with("lista-");
+            imported(&a.1)
+                .cmp(&imported(&b.1))
+                .then(b.1.until.cmp(&a.1.until))
+        });
         list
     }
 
@@ -153,13 +166,19 @@ impl Blocklist {
             };
             self.entries.remove(&oldest);
         }
+        self.ranges = self
+            .entries
+            .keys()
+            .filter(|key| key.contains('/'))
+            .cloned()
+            .collect();
         self.last_sync = Some(now);
     }
 }
 
 async fn fetch(address: &str, key: &str, startup: bool) -> Result<Value, String> {
     let request = format!(
-        "GET /v1/decisions/stream?startup={startup}&scopes=ip,range&origins=crowdsec,cscli HTTP/1.0\r\n\
+        "GET /v1/decisions/stream?startup={startup}&scopes=ip,range&origins=crowdsec,cscli,cscli-import HTTP/1.0\r\n\
          Host: crowdsec\r\nX-Api-Key: {key}\r\nUser-Agent: homelab-acceso\r\n\r\n"
     );
     let work = async {

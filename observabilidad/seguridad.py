@@ -57,7 +57,7 @@ def trivy_summary(data):
             'top': [{k: _text(v.get(k), 80) for k in ('id', 'pkg', 'severity', 'fixed')}
                     for v in (item.get('top') or [])[:5] if isinstance(v, dict)],
         })
-    return {'scanned': float(data.get('scanned') or 0), 'images': images,
+    return {'scanned': float(data.get('scanned') or 0), 'dbUpdated': float(data.get('dbUpdated') or 0) or None, 'images': images,
             'critical': sum(i['critical'] for i in images), 'high': sum(i['high'] for i in images)}
 
 

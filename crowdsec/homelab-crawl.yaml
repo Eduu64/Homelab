@@ -1,0 +1,15 @@
+type: leaky
+name: homelab/rastreo-sin-sesion
+description: "Recorre muchas rutas distintas sin haber iniciado sesión"
+# Sin sesión, Nginx responde 302 hacia /_login a cualquier ruta, así que los
+# escenarios que esperan 404 no ven los rastreos: este sí.
+filter: "evt.Meta.log_type == 'http_access-log' && evt.Meta.http_status == '302' && evt.Parsed.static_ressource == 'false' && !(evt.Meta.http_path in ['/', '/_login', '/favicon.ico'])"
+groupby: evt.Meta.source_ip
+distinct: evt.Meta.http_path
+capacity: 15
+leakspeed: 10s
+blackhole: 5m
+labels:
+  service: http
+  type: scan
+  remediation: true

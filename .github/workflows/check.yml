@@ -11,7 +11,7 @@ jobs:
           for script in backup.sh actualizar-homelab.sh; do
             bash -n "$script"
           done
-          for script in networks.sh install.sh update.sh doctor.sh escanear-imagenes.sh instalar-trivy.sh crowdsec/arranque.sh; do
+          for script in networks.sh install.sh update.sh doctor.sh escanear-imagenes.sh instalar-trivy.sh crowdsec/arranque.sh actualizar-listas-ip.sh instalar-bloqueo-ssh.sh; do
             sh -n "$script"
           done
       - run: docker compose config --quiet

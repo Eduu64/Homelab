@@ -345,7 +345,7 @@ const hours=seconds=>seconds>=3600?Math.round(seconds/3600)+' h':Math.max(1,Math
 function drawSecurity(security){
   const trivy=security?.trivy, drive=security?.drive;
   if(trivy){
-    $('trivy-state').textContent='Último análisis: '+dateTime(trivy.scanned)+' · '+trivy.critical+' críticas, '+trivy.high+' altas (con parche disponible)';
+    $('trivy-state').textContent='Último análisis: '+dateTime(trivy.scanned)+' · '+trivy.critical+' críticas, '+trivy.high+' altas (con parche disponible)'+(trivy.dbUpdated?' · Base de vulnerabilidades del '+new Date(trivy.dbUpdated*1000).toLocaleDateString('es')+(Date.now()/1000-trivy.dbUpdated>30*86400?' (antigua: ./escanear-imagenes.sh --actualizar)':''):'');
     table('trivy',['Imagen','Críticas','Altas','Principales'],trivy.images.map(i=>[
       i.image, i.error?{text:'Error',className:'state-pill warn'}:{text:String(i.critical),className:'state-pill '+(i.critical?'down':'good')},
       i.error?'—':String(i.high), i.error||i.top.map(v=>v.id+' ('+v.pkg+(v.fixed?' → '+v.fixed:'')+')').join(', ')||'—']));

@@ -52,28 +52,41 @@ La construcción ejecuta las pruebas del backend. Con Rust instalado, puedes rep
 
 ## Seguridad: CrowdSec, Trivy y cuarentena de Drive-PDF
 
-Todo cabe en un presupuesto de **800 MB** de RAM. La suma de límites duros es de 488 MB en modo LAN y de 616 MB con Tailscale. Trivy añade 160 MB solo mientras analiza. El uso real es bastante menor: CrowdSec ronda los 45 MB.
+Todo cabe en un presupuesto de **800 MB** de RAM. La suma de límites duros es de 504 MB en modo LAN y de 632 MB con Tailscale. Trivy añade 160 MB solo mientras analiza. El uso real es bastante menor: CrowdSec ronda los 70 a 90 MB.
 
-### CrowdSec (permanente)
+### CrowdSec (permanente y sin conexión)
 
-- Corre en un contenedor sin capacidades de Linux, con tope de 128 MB y **sin salida a internet**. Los escenarios (Nginx, ModSecurity, sondeos HTTP, CVE y fuerza bruta del TOTP) se descargan al construir la imagen con `./install.sh`. No usa la API central, así que tus IPs no salen del equipo. Para actualizar los escenarios basta con repetir el instalador.
-- Nginx le envía el registro de accesos y los avisos de ModSecurity por syslog (UDP) dentro de la red interna `seguridad`. No se escribe nada en la eMMC.
-- El bloqueo lo aplica el servicio `acceso`, que consulta las decisiones cada 10 s. Una IP bloqueada recibe 403 en el portal y en todas las apps. Si CrowdSec se cae, se mantiene la última lista.
-- Nunca se bloquea el relé de Tailscale (10.213.119.0/29), porque por él entra todo el tráfico de la VPN. Sí se bloquean las IPs de la LAN: se ha quitado la lista blanca de IPs privadas que CrowdSec trae por defecto.
+- Corre en un contenedor sin capacidades de Linux y con tope de 144 MB. Los escenarios se instalan al construir la imagen con `./install.sh`, que es el único momento en que se descarga algo. En funcionamiento **no tiene salida a internet**: sin API central, sin lista comunitaria, sin consola, sin métricas de uso y sin Prometheus. Repite el instalador para actualizar los escenarios.
+- **Web:** detecta escenarios de Nginx, avisos de ModSecurity, sondeos HTTP (`.env`, `.git`, `wp-admin`, SQLi o XSS en la URL, path traversal…), CVE conocidas, fuerza bruta del TOTP (`homelab/totp-bf`) y rastreos sin sesión (`homelab/rastreo-sin-sesion`: 15 rutas distintas en poco tiempo sin haber iniciado sesión). Nginx le envía los registros por syslog dentro de la red interna `seguridad`. No se escribe nada en la eMMC.
+- **SSH:** lee `/var/log/auth.log` del servidor, en solo lectura, y detecta fuerza bruta y escaneos. Para que la IP quede cortada también en SSH, ejecuta una vez `./instalar-bloqueo-ssh.sh`. Instala `crowdsec-firewall-bouncer` desde los repositorios oficiales de Debian, que aplica los bloqueos en nftables y solo habla con la API local (10.213.118.2).
+- **Web y apps:** el bloqueo lo aplica el servicio `acceso` (403 en el portal y en todas las apps). Si CrowdSec se cae, se mantiene la última lista.
+- **Para no bloquearte a ti mismo:** indica tus dispositivos en `HOMELAB_IP_CONFIANZA` (por ejemplo `HOMELAB_IP_CONFIANZA="192.168.1.20 192.168.1.30" ./install.sh`). El relé de Tailscale nunca se bloquea. Se ha quitado la lista blanca de IPs privadas que CrowdSec trae por defecto, porque eximiría a toda tu LAN.
+- **Lista de IPs maliciosas (opcional y manual):** `./actualizar-listas-ip.sh [días]` descarga FireHOL level1, descarta los rangos privados y reservados e importa el resto en el CrowdSec local con una caducidad de 7 días por defecto. Es una simple descarga: no se envía nada y solo ocurre cuando tú lo ejecutas.
 - Las IPs bloqueadas se ven en la pestaña **Seguridad** del portal.
 - Para desbloquear una IP: `docker compose exec crowdsec cscli decisions delete --ip 192.168.1.X`.
 - Para ver las alertas: `docker compose exec crowdsec cscli alerts list`.
 
-### Trivy (semanal)
+### Trivy (semanal y sin conexión)
 
-Ejecuta `./instalar-trivy.sh` una vez. Crea un temporizador de systemd que lanza Trivy los domingos a las 18:00. Si el equipo estaba apagado a esa hora, lo lanza en el siguiente arranque, con un margen de hasta 30 minutos.
+`./instalar-trivy.sh` descarga la base de vulnerabilidades una vez (unos 3,3 GB) y programa un análisis los domingos a las 18:00. Si el equipo estaba apagado a esa hora, lo lanza en el siguiente arranque.
 
-- El análisis está aislado: Trivy **no recibe el socket de Docker**. Cada imagen se exporta con `docker save` y se analiza en un contenedor sin red, sin capacidades, con la raíz de solo lectura y con un tope de 160 MB (variable `TRIVY_MEMORY`). Solo el paso que descarga la base de vulnerabilidades tiene red.
-- La imagen de Trivy está fijada por digest (0.77.0, posterior a las versiones comprometidas en marzo de 2026). Se cambia con `TRIVY_IMAGE`.
-- La base de vulnerabilidades ocupa unos 3,3 GB en el volumen `homelab-trivy-cache`.
-- El resumen se guarda en `seguridad/trivy.json`. Monitor lo muestra en el portal y avisa por Discord si un análisis nuevo encuentra vulnerabilidades críticas con parche disponible.
-- Para lanzarlo a mano: `sudo systemctl start homelab-trivy.service`.
+- El análisis semanal **no se conecta a nada**. La base se actualiza solo cuando tú lo pides con `./escanear-imagenes.sh --actualizar`. El portal avisa si la base tiene más de 30 días.
+- El análisis está aislado: Trivy **no recibe el socket de Docker**. Cada imagen se exporta con `docker save` y se analiza en un contenedor sin red, sin capacidades, con la raíz de solo lectura y con un tope de 160 MB (variable `TRIVY_MEMORY`). También se desactiva su comprobación de versión.
+- La imagen de Trivy está fijada por digest (0.77.0, posterior a las versiones comprometidas en marzo de 2026).
+- El resumen se guarda en `seguridad/trivy.json`. Monitor lo muestra en el portal y avisa por Discord de vulnerabilidades críticas nuevas.
 
 ### Cuarentena de Drive-PDF
 
 Si existe `../Drive-PDF/estado` (o la ruta de `HOMELAB_DRIVE_ESTADO`), el instalador monta en Monitor, en solo lectura, el fichero `cuarentena.json` que escribe Drive-PDF. El portal muestra los PDF apartados y Monitor avisa por Discord de cada archivo nuevo. La carpeta de cuarentena nunca se monta ni se incluye en las copias de seguridad.
+
+### Conexiones salientes
+
+Ningún contenedor envía telemetría. Estas son las únicas conexiones hacia fuera:
+
+| Qué | Cuándo | Hacia | Cómo se evita |
+|---|---|---|---|
+| Construir imágenes (`./install.sh`) | Solo al instalar o actualizar | Docker Hub, Debian, crates.io, hub de CrowdSec | No hay alternativa: es la descarga del software |
+| Base de Trivy | Solo con `--actualizar` | mirror.gcr.io | No ejecutarlo |
+| Lista FireHOL | Solo con `./actualizar-listas-ip.sh` | raw.githubusercontent.com | No ejecutarlo |
+| Avisos de Monitor | Al haber avisos | discord.com, a través del proxy con lista blanca | `HOMELAB_DISCORD=0` |
+| Tailscale | Siempre, en modo VPN | Servidores de control de Tailscale (necesarios para la VPN). Registros desactivados con `TS_NO_LOGS_NO_SUPPORT` | Usar solo el modo LAN |

@@ -53,6 +53,28 @@ if [ ! -s private-access/crowdsec-bouncer-key ]; then
  (umask 077; python3 -c 'import secrets; print(secrets.token_urlsafe(32))' > private-access/crowdsec-bouncer-key)
 fi
 chmod 0444 private-access/crowdsec-bouncer-key
+# Clave del cortafuegos del host (SSH); se usa si ejecutas ./instalar-bloqueo-ssh.sh.
+if [ ! -s private-access/crowdsec-firewall-key ]; then
+ (umask 077; python3 -c 'import secrets; print(secrets.token_urlsafe(32))' > private-access/crowdsec-firewall-key)
+fi
+chmod 0444 private-access/crowdsec-firewall-key
+# IPs propias que CrowdSec nunca debe bloquear (separadas por espacios).
+python3 - "${HOMELAB_IP_CONFIANZA:-}" > private-access/crowdsec-confianza.tmp <<'PY'
+import ipaddress, sys
+ips, cidrs = ["127.0.0.1"], []
+for item in sys.argv[1].replace(",", " ").split():
+    net = ipaddress.ip_network(item, strict=False)
+    (cidrs if "/" in item else ips).append(str(net if "/" in item else net.network_address))
+print("name: homelab/confianza")
+print('description: "Dispositivos propios (HOMELAB_IP_CONFIANZA)"')
+print("whitelist:")
+print('  reason: "Dispositivo de confianza"')
+print("  ip: [" + ", ".join(f'"{i}"' for i in ips) + "]")
+if cidrs:
+    print("  cidr: [" + ", ".join(f'"{c}"' for c in cidrs) + "]")
+PY
+chmod 0444 private-access/crowdsec-confianza.tmp
+mv private-access/crowdsec-confianza.tmp private-access/crowdsec-confianza.yaml
 mkdir -p seguridad
 if [ -s observabilidad/history-volume ]; then
  HOMELAB_HISTORY_VOLUME=$(cat observabilidad/history-volume)

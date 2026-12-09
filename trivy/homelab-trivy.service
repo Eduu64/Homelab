@@ -1,5 +1,5 @@
 [Unit]
-Description=Homelab: análisis semanal de imágenes con Trivy
+Description=Homelab: análisis semanal de imágenes con Trivy (sin conexión)
 Wants=network-online.target docker.service
 After=network-online.target docker.service
 

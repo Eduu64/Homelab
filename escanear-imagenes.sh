@@ -2,7 +2,10 @@
 # Analiza con Trivy las imágenes de los contenedores en marcha y deja un
 # resumen en seguridad/trivy.json, que Monitor muestra en el portal y avisa
 # por Discord si aparecen vulnerabilidades críticas nuevas.
-# Uso: ./escanear-imagenes.sh   (lo lanza cada semana homelab-trivy.timer)
+# Uso: ./escanear-imagenes.sh              analiza sin conexión (temporizador semanal)
+#      ./escanear-imagenes.sh --actualizar  descarga antes la base de vulnerabilidades
+# La única conexión saliente es esa descarga manual (GET a mirror.gcr.io);
+# Trivy nunca envía datos y aquí se desactiva además su comprobación de versión.
 set -eu
 cd "$(dirname "$0")"
 image=${TRIVY_IMAGE:-aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36}
@@ -19,10 +22,15 @@ docker volume create homelab-trivy-cache >/dev/null
 mkdir -p "$work/tmp"
 limits="--memory ${TRIVY_MEMORY:-160m} --memory-swap ${TRIVY_MEMORY:-160m} --cpus 1 --pids-limit 64 --cap-drop ALL --security-opt no-new-privileges:true --read-only -v $work/tmp:/tmp"
 # shellcheck disable=SC2086
-if [ "${TRIVY_DESCARGAR:-1}" = 1 ]; then
- docker run --rm $limits -v homelab-trivy-cache:/root/.cache "$image" image --download-db-only --quiet
+if [ "${1:-}" = --actualizar ]; then
+ docker run --rm $limits -v homelab-trivy-cache:/root/.cache "$image" image --skip-version-check --download-db-only --quiet
  # Base Java (~1,5 GB): necesaria si alguna imagen incluye .jar.
- docker run --rm $limits -v homelab-trivy-cache:/root/.cache "$image" image --download-java-db-only --quiet
+ docker run --rm $limits -v homelab-trivy-cache:/root/.cache "$image" image --skip-version-check --download-java-db-only --quiet
+fi
+db_date=$(docker run --rm --network none --entrypoint cat -v homelab-trivy-cache:/c:ro "$image" /c/trivy/db/metadata.json 2>/dev/null || true)
+if [ -z "$db_date" ]; then
+ echo "No hay base de vulnerabilidades: ejecuta ./escanear-imagenes.sh --actualizar" >&2
+ exit 3
 fi
 docker ps --format '{{.Image}}' | sort -u > "$work/images"
 n=0
@@ -34,7 +42,7 @@ while IFS= read -r ref; do
  # shellcheck disable=SC2086
  status=0
  docker run --rm $limits --network none -v homelab-trivy-cache:/root/.cache:ro \
-  -v "$work/image.tar:/scan/image.tar:ro" "$image" image --quiet --skip-db-update --skip-java-db-update --offline-scan \
+  -v "$work/image.tar:/scan/image.tar:ro" "$image" image --quiet --skip-version-check --skip-db-update --skip-java-db-update --offline-scan \
   --scanners vuln --severity "$severity" --ignore-unfixed --format json \
   --cache-backend memory --input /scan/image.tar > "$work/$n.out" 2> "$work/$n.err" || status=$?
  if [ "$status" != 0 ]; then
@@ -49,10 +57,17 @@ PY
  fi
  rm -f "$work/image.tar" "$work/$n.out"
 done < "$work/images"
-python3 - "$work" "$n" > seguridad/trivy.tmp <<'PY'
+python3 - "$work" "$n" "$db_date" > seguridad/trivy.tmp <<'PY'
 import json, sys, time
+from datetime import datetime
 from pathlib import Path
 work, count = Path(sys.argv[1]), int(sys.argv[2])
+try:
+    stamp = json.loads(sys.argv[3])["UpdatedAt"].rstrip("Z")
+    base, _, fraction = stamp.partition(".")
+    db_updated = datetime.fromisoformat(base + ("." + fraction[:6] if fraction else "") + "+00:00").timestamp()
+except (ValueError, KeyError, TypeError):
+    db_updated = None
 images = []
 for i in range(1, count + 1):
     data = json.loads((work / f"{i}.json").read_text() or "{}")
@@ -70,7 +85,7 @@ for i in range(1, count + 1):
                  "fixed": v.get("FixedVersion")} for v in vulns[:5]],
     })
 images.sort(key=lambda item: (-item["critical"], -item["high"], item["image"]))
-print(json.dumps({"scanned": time.time(), "images": images}, separators=(",", ":")))
+print(json.dumps({"scanned": time.time(), "dbUpdated": db_updated, "images": images}, separators=(",", ":")))
 PY
 mv seguridad/trivy.tmp seguridad/trivy.json
 printf 'Resumen guardado en %s/seguridad/trivy.json (%s imágenes)\n' "$PWD" "$n"

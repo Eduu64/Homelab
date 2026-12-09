@@ -90,15 +90,19 @@ services:
     environment:
     - DISABLE_ONLINE_API=true
     - NO_HUB_UPGRADE=true
-    - GOMEMLIMIT=80MiB
+    - GOMEMLIMIT=96MiB
     - TZ=Europe/Madrid
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
-    mem_limit: 128m
-    memswap_limit: 128m
+    mem_limit: 144m
+    memswap_limit: 144m
     pids_limit: 64
     volumes:
     - ./private-access/crowdsec-bouncer-key:/run/secrets/bouncer_key_acceso:ro
+    - ./private-access/crowdsec-firewall-key:/run/secrets/bouncer_key_cortafuegos:ro
+    - ./private-access/crowdsec-confianza.yaml:/etc/crowdsec/parsers/s02-enrich/homelab-confianza.yaml:ro
+    # auth.log del servidor (SSH), solo lectura.
+    - /var/log:/host/var/log:ro
     - crowdsec-db:/var/lib/crowdsec/data
     logging:
       driver: json-file

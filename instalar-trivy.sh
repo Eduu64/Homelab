@@ -10,6 +10,6 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now homelab-trivy.timer
 systemctl list-timers homelab-trivy.timer --no-pager
 if [ "${1:-}" != --sin-analisis ]; then
- echo "Primer análisis (unos minutos)…"
- sudo systemctl start homelab-trivy.service
+ echo "Descarga inicial de la base (~3 GB) y primer análisis…"
+ sudo ./escanear-imagenes.sh --actualizar
 fi
