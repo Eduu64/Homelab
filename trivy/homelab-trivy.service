@@ -1,0 +1,13 @@
+[Unit]
+Description=Homelab: análisis semanal de imágenes con Trivy (sin conexión)
+Wants=network-online.target docker.service
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+ExecStart=@HOMELAB_DIR@/escanear-imagenes.sh
+# Prioridad mínima para no molestar a los servicios en marcha.
+Nice=19
+CPUSchedulingPolicy=idle
+IOSchedulingClass=idle
+TimeoutStartSec=45min

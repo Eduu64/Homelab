@@ -1,0 +1,11 @@
+# Lo añade install.sh si existe el estado de Drive-PDF: Monitor lee el
+# resumen de cuarentena en solo lectura (nunca la carpeta de cuarentena).
+services:
+  pcmonitor:
+    volumes:
+      - type: bind
+        source: ${HOMELAB_DRIVE_ESTADO:-../Drive-PDF/estado}
+        target: /drive-estado
+        read_only: true
+        bind:
+          create_host_path: false

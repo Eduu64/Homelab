@@ -174,3 +174,19 @@ body{background:var(--page)}
   .hero{margin-top:0}
   .overview-grid{grid-template-columns:minmax(16rem,.85fr) minmax(0,1.15fr)}
 }
+.header-health{gap:12px;flex-wrap:wrap}.logout{padding:6px 10px;font-size:.85rem}
+/* Estados legibles y motivo del aviso */
+.state-pill{display:inline-flex;align-items:center;gap:.4em;padding:2px 9px;border-radius:999px;font-size:.82rem;font-weight:650;border:1px solid currentColor;background:color-mix(in srgb,currentColor 9%,transparent)}
+.state-pill::before{content:"";width:.5em;height:.5em;border-radius:50%;background:currentColor}
+.state-pill.idle{color:var(--soft)}
+.status-reason{margin:.5rem 0 0;padding:.5rem .75rem;border-left:3px solid var(--orange);background:color-mix(in srgb,var(--orange) 8%,transparent);color:var(--orange);font-size:.88rem;font-weight:600;border-radius:0 6px 6px 0}
+.legend summary{cursor:pointer;color:var(--soft);font-size:.85rem;width:max-content}
+.legend[open] .key-list{margin-top:8px}
+@media(max-width:560px){
+  .portal-rail .service-list{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .portal-rail .app-label small{display:none}
+  .portal-rail .service-card{min-height:52px}
+  .portal-rail .service-list .service-card:last-child:nth-child(odd){grid-column:1/-1}
+}
+.sub{font-size:.95rem;margin:1.4rem 0 .2rem}
+.state-pill.down{color:var(--red)}.state-pill.good{color:var(--green)}.state-pill.warn{color:var(--orange)}

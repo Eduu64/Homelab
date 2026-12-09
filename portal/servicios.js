@@ -32,7 +32,12 @@ function table(target, headings, values) {
   const body=table.createTBody();
   for(const valuesRow of values){
     const row=body.insertRow();
-    for(const value of valuesRow) row.insertCell().textContent=value;
+    for(const value of valuesRow){
+      const cell=row.insertCell();
+      if(value&&typeof value==='object'){
+        const pill=document.createElement('span');pill.className=value.className;pill.textContent=value.text;cell.append(pill);
+      } else cell.textContent=value;
+    }
   }
   wrap.replaceChildren(table);
   syncTableFocus(wrap);
@@ -179,6 +184,22 @@ poweroffForm.addEventListener('submit',async event=>{
     $('poweroff-cancel').disabled=false;
   }
 });
+const STATES={running:['En marcha','good'],unhealthy:['Con fallos','warn'],restarting:['Reiniciando','warn'],paused:['En pausa','warn'],created:['Creado','idle'],exited:['Detenido','down'],dead:['Caído','down'],removing:['Eliminándose','warn']};
+function stateCell(state){
+  const [text,level]=STATES[state]??[state,'idle'];
+  return {text,className:'state-pill '+level};
+}
+function reasons(d){
+  const list=[];
+  if(d.metrics.temp!=null && d.metrics.temp>=d.settings.warn)
+    list.push('Temperatura '+formatValue(d.metrics.temp,' °C')+' (aviso a '+formatValue(d.settings.warn,' °C')+')');
+  if(d.containers===null) list.push('Docker no responde');
+  else {
+    const bad=d.containers.filter(c=>c.state!=='running');
+    if(bad.length) list.push(bad.length===1?'Contenedor con problemas: '+bad[0].name:bad.length+' contenedores con problemas');
+  }
+  return list;
+}
 function status() {
   const age=current ? Math.max(0,Date.now()/1000-current.updated) : Infinity;
   const containers=current?.containers;
@@ -196,6 +217,10 @@ function status() {
     $('poweroff-status').textContent=current && !current.poweroff_available
       ? 'Apagado remoto desactivado. Requiere la clave de ajustes de Monitor.' : '';
   }
+  const why=$('status-reason');
+  const list=level==='warn'?reasons(current):[];
+  why.hidden=!list.length;
+  why.textContent=list.join(' · ');
   const badge = $('status');
   badge.className = 'badge ' + level;
   if (badge.textContent !== label) badge.textContent = label;
@@ -224,12 +249,14 @@ function draw(d) {
   const active=d.containers?.filter(c=>c.state==='running').length;
   const docker=d.containers===null?'No disponible':active+'/'+d.containers.length+' activos';
   $('docker-count').textContent=docker; $('docker-summary').textContent='Docker · '+docker;
-  table('containers',['Contenedor','Estado','CPU','RAM usada','% del límite','Imagen'],d.containers?.map(c=>[c.name,c.state,formatValue(c.cpu,' %'),c.ram??'—',formatValue(c.ramPct,' %'),c.image??'—'])??[]);
+  const ordered=[...(d.containers??[])].sort((a,b)=>(a.state==='running')-(b.state==='running')||a.name.localeCompare(b.name));
+  table('containers',['Contenedor','Estado','CPU','RAM usada','% del límite','Imagen'],ordered.map(c=>[c.name,stateCell(c.state),formatValue(c.cpu,' %'),c.ram??'—',formatValue(c.ramPct,' %'),c.image??'—']));
   $('ssh-state').textContent=d.ssh.available?(d.ssh.events.length?'Últimos accesos':'Sin accesos recientes'):'Registro no disponible';
   rows('ssh-events',d.ssh.events.map(e=>[e.time,[e.user,e.ip].filter(Boolean).join(' · ') || 'Acceso aceptado']));
   const discord=d.discord.last===null?'Sin envíos comprobados':d.discord.ok?'Último envío correcto':'Último envío fallido';
   $('discord-summary').textContent='Discord · '+discord;
   rows('discord-info',[['Estado',discord,d.discord.ok?'good':''],['Último intento',d.discord.last===null?'—':timeLabel(d.discord.last*1000)],['Avisos SSH',config.sshDiscord?'Activados':'Desactivados'],['Informe',config.reportMinutes? 'Cada '+config.reportMinutes+' min':'Desactivado']]);
+  drawSecurity(d.security);
   syncSettings(config);
   for(const id of Object.keys(chartSeries))drawChart(id,d);
   status();
@@ -304,3 +331,45 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('offline', () => { status(); scheduleRefresh(); });
 window.addEventListener('online', refreshVisible);
 refreshVisible();
+$('logout').addEventListener('click', async () => {
+  const button = $('logout');
+  button.setAttribute('aria-disabled', 'true');
+  button.textContent = 'Cerrando…';
+  try {
+    await fetch('/_logout', {method: 'POST', cache: 'no-store', signal: AbortSignal.timeout(4500)});
+  } catch {}
+  location.replace('/_login');
+});
+const dateTime=seconds=>new Date(seconds*1000).toLocaleString('es',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+const hours=seconds=>seconds>=3600?Math.round(seconds/3600)+' h':Math.max(1,Math.round(seconds/60))+' min';
+function drawSecurity(security){
+  const trivy=security?.trivy, drive=security?.drive;
+  if(trivy){
+    $('trivy-state').textContent='Último análisis: '+dateTime(trivy.scanned)+' · '+trivy.critical+' críticas, '+trivy.high+' altas (con parche disponible)'+(trivy.dbUpdated?' · Base de vulnerabilidades del '+new Date(trivy.dbUpdated*1000).toLocaleDateString('es')+(Date.now()/1000-trivy.dbUpdated>30*86400?' (antigua: ./escanear-imagenes.sh --actualizar)':''):'');
+    table('trivy',['Imagen','Críticas','Altas','Principales'],trivy.images.map(i=>[
+      i.image, i.error?{text:'Error',className:'state-pill warn'}:{text:String(i.critical),className:'state-pill '+(i.critical?'down':'good')},
+      i.error?'—':String(i.high), i.error||i.top.map(v=>v.id+' ('+v.pkg+(v.fixed?' → '+v.fixed:'')+')').join(', ')||'—']));
+  }
+  if(drive){
+    $('drive-state').textContent=drive.quarantined?drive.quarantined+' archivo(s) en cuarentena':'Ningún archivo en cuarentena';
+    table('quarantine',['Fecha','Archivo','Motivo'],drive.last.map(e=>[dateTime(e.time),e.name,e.reason]));
+  }
+}
+let bansBusy=false;
+async function refreshBans(){
+  if(bansBusy||document.hidden)return;
+  bansBusy=true;
+  try{
+    const r=await fetch('/api/seguridad',{cache:'no-store',signal:AbortSignal.timeout(4500)});
+    if(!r.ok)throw Error(r.status);
+    const data=await r.json();
+    $('bans-state').textContent=!data.enabled?'CrowdSec no está configurado.':data.synced==null?'Esperando a CrowdSec…':
+      data.count?data.count+' IP(s) bloqueadas. Para desbloquear: docker compose exec crowdsec cscli decisions delete --ip IP':'Ninguna IP bloqueada.';
+    $('security-summary').textContent='CrowdSec · '+(data.enabled&&data.synced!=null&&data.synced<60?'activo':'sin conexión');
+    table('bans',['IP','Motivo','Queda'],data.blocked.map(b=>[b.value,b.reason,hours(b.remaining)]));
+  }catch{
+    $('bans-state').textContent='No se pudo consultar CrowdSec.';
+  }finally{bansBusy=false;}
+}
+refreshBans();
+setInterval(refreshBans,30000);

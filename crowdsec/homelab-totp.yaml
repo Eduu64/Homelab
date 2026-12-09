@@ -1,0 +1,12 @@
+type: leaky
+name: homelab/totp-bf
+description: "Códigos TOTP fallidos repetidos desde la misma IP"
+filter: "evt.Meta.log_type == 'http_access-log' && evt.Parsed.verb == 'POST' && evt.Meta.http_path startsWith '/_login' && evt.Meta.http_status in ['403', '429']"
+groupby: evt.Meta.source_ip
+capacity: 4
+leakspeed: 3m
+blackhole: 5m
+labels:
+  service: http
+  type: bruteforce
+  remediation: true

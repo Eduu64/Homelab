@@ -124,7 +124,7 @@ class Dashboard:
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
 
     def tick(self, temps, mem_info, cpu_lines, ips, disks, containers, name, state,
-             host, uptime, ssh, *, os_name, format_uptime, format_size, discord, settings, stats=None):
+             host, uptime, ssh, *, os_name, format_uptime, format_size, discord, settings, stats=None, security=None):
         now = time.monotonic()
         if now - self.last < 10:
             return
@@ -174,7 +174,7 @@ class Dashboard:
         payload = dict(metrics=metrics, details=details, history=self.history.read(),
             recent=list(self.recent), host=host, os=os_name, ips=ips(), uptime=seconds,
             uptimeText=format_uptime(seconds), containers=self.containers, ssh=visible_ssh,
-            updated=updated, discord=discord, settings=settings, poweroff_available=self.poweroff_available and settings['editable'])
+            updated=updated, discord=discord, settings=settings, security=security, poweroff_available=self.poweroff_available and settings['editable'])
         self.payload = json.dumps(payload, allow_nan=False).encode()
         remote = dict(payload, ips=[], ssh={'available': False, 'events': []},
                       settings=dict(settings, editable=False), poweroff_totp_required=True,

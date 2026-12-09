@@ -18,6 +18,12 @@ if [ "${HOMELAB_HOST_METRICS:-0}" = 1 ]; then
 elif [ "${HOMELAB_RUST_METRICS:-0}" = 1 ]; then
  set -- "$@" -f compose.metrics-rust.yml
 fi
+drive_estado=${HOMELAB_DRIVE_ESTADO:-../Drive-PDF/estado}
+if [ -d "$drive_estado" ]; then
+ HOMELAB_DRIVE_ESTADO=$(cd "$drive_estado" && pwd)
+ export HOMELAB_DRIVE_ESTADO
+ set -- "$@" -f compose.drive-estado.yml
+fi
 if [ -z "${HOMELAB_LAN_IP:-}" ]; then
  HOMELAB_LAN_IP=$(ip -4 route get 1.1.1.1 | awk '{for(i=1;i<NF;i++) if($i=="src"){print $(i+1);exit}}')
 fi
@@ -40,6 +46,36 @@ for file in server.crt server.key; do
 done
 openssl x509 -in private-access/tls/server.crt -noout -checkip "$HOMELAB_LAN_IP" -checkend 0 >/dev/null
 test -s private-access/totp || { echo "Configura private-access/totp antes de instalar." >&2; exit 2; }
+# Clave compartida entre CrowdSec y el servicio de acceso (bouncer). Se genera
+# una vez; private-access es 0700, así que el fichero puede ser legible dentro
+# de los contenedores (CrowdSec corre sin CAP_DAC_OVERRIDE y acceso como 65534).
+if [ ! -s private-access/crowdsec-bouncer-key ]; then
+ (umask 077; python3 -c 'import secrets; print(secrets.token_urlsafe(32))' > private-access/crowdsec-bouncer-key)
+fi
+chmod 0444 private-access/crowdsec-bouncer-key
+# Clave del cortafuegos del host (SSH); se usa si ejecutas ./instalar-bloqueo-ssh.sh.
+if [ ! -s private-access/crowdsec-firewall-key ]; then
+ (umask 077; python3 -c 'import secrets; print(secrets.token_urlsafe(32))' > private-access/crowdsec-firewall-key)
+fi
+chmod 0444 private-access/crowdsec-firewall-key
+# IPs propias que CrowdSec nunca debe bloquear (separadas por espacios).
+python3 - "${HOMELAB_IP_CONFIANZA:-}" > private-access/crowdsec-confianza.tmp <<'PY'
+import ipaddress, sys
+ips, cidrs = ["127.0.0.1"], []
+for item in sys.argv[1].replace(",", " ").split():
+    net = ipaddress.ip_network(item, strict=False)
+    (cidrs if "/" in item else ips).append(str(net if "/" in item else net.network_address))
+print("name: homelab/confianza")
+print('description: "Dispositivos propios (HOMELAB_IP_CONFIANZA)"')
+print("whitelist:")
+print('  reason: "Dispositivo de confianza"')
+print("  ip: [" + ", ".join(f'"{i}"' for i in ips) + "]")
+if cidrs:
+    print("  cidr: [" + ", ".join(f'"{c}"' for c in cidrs) + "]")
+PY
+chmod 0444 private-access/crowdsec-confianza.tmp
+mv private-access/crowdsec-confianza.tmp private-access/crowdsec-confianza.yaml
+mkdir -p seguridad
 if [ -s observabilidad/history-volume ]; then
  HOMELAB_HISTORY_VOLUME=$(cat observabilidad/history-volume)
  export HOMELAB_HISTORY_VOLUME
@@ -59,7 +95,7 @@ mkdir -p nginx/generated-lan
 printf 'allow %s;\ndeny all;\n' "$lan_cidr" > nginx/generated-lan/access.tmp
 mv nginx/generated-lan/access.tmp nginx/generated-lan/access.conf
 
-docker compose "$@" build proxy acceso
+docker compose "$@" build proxy acceso crowdsec
 docker compose "$@" run --rm --no-deps --entrypoint nginx proxy -t
 if docker inspect pcmonitor >/dev/null 2>&1 && [ ! -s observabilidad/history-volume ]; then
  echo "Detectado Monitor anterior: ejecuta ./migrar-monitor.sh antes de instalar." >&2; exit 1

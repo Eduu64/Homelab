@@ -1,0 +1,10 @@
+[Unit]
+Description=Homelab: lanza Trivy cada semana (domingo por la tarde o al siguiente arranque)
+
+[Timer]
+OnCalendar=Sun *-*-* 18:00:00
+RandomizedDelaySec=30min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

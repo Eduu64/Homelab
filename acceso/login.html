@@ -68,10 +68,11 @@
       <p>Introduce el código de seis dígitos de tu aplicación de autenticación.</p>
       <form method="post" action="/_login">
         <label for="code">Código de acceso</label>
-        <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" aria-describedby="code-help" required autofocus>
-        <p id="code-help" class="hint">Si el código ha caducado, usa el siguiente que aparezca en la aplicación.</p>
+        <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="7" aria-describedby="code-help" required autofocus>
+        <p id="code-help" class="hint">Se envía solo al completar los seis dígitos. La sesión se mantiene abierta en este navegador durante varias horas.</p>
         <button type="submit">Entrar</button>
       </form>
+      <script>const f=document.querySelector('form'),c=document.getElementById('code');c.addEventListener('input',()=>{const v=c.value.replace(/\D/g,'').slice(0,6);if(v!==c.value)c.value=v;if(v.length===6&&!f.dataset.sent){f.dataset.sent='1';f.requestSubmit();}});</script>
     </div>
   </main>
 </body>
