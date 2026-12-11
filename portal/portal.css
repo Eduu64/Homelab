@@ -120,6 +120,10 @@ h2{font-size:1.2rem}
 .table-wrap{overflow:auto;margin-top:12px}
 .table-wrap:focus-visible{border-radius:6px}
 .table-wrap table{min-width:max-content}
+/* Columnas de texto largo (CVE, nombres de archivo, motivos): parten línea en vez de cortarse */
+:is(#trivy,#quarantine,#bans) table{min-width:100%}
+:is(#trivy,#quarantine,#bans) td:last-child,#quarantine td:nth-child(2){white-space:normal;overflow-wrap:anywhere;min-width:9rem}
+#quarantine td:first-child{white-space:nowrap}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--edge);white-space:nowrap}
 th{color:var(--soft);font-size:.85rem}
@@ -210,6 +214,23 @@ td:first-child{white-space:normal}
   .service-list::-webkit-scrollbar{display:none}
   .service-card{scroll-snap-align:start}
   .puntos button{width:18px}
+  /* Casillas: el texto parte en varias líneas y la casilla sigue a la derecha */
+  #settings-form label:has(input[type=checkbox]){flex-wrap:nowrap}
+}
+/* Móvil: las tablas largas pasan a fichas, una fila por bloque con su etiqueta */
+@media(max-width:640px){
+  :is(#containers,#trivy,#quarantine,#bans) table{min-width:0}
+  :is(#containers,#trivy,#quarantine,#bans) thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  :is(#containers,#trivy,#quarantine,#bans) :is(table,tbody,tr){display:block}
+  :is(#containers,#trivy,#quarantine,#bans) tr{padding:8px 0;border-bottom:1px solid var(--edge)}
+  :is(#containers,#trivy,#quarantine,#bans) td{display:grid;grid-template-columns:minmax(6.5rem,36%) minmax(0,1fr);gap:10px;align-items:start;padding:4px 2px;border:0;white-space:normal;overflow-wrap:anywhere;min-width:0}
+  :is(#containers,#trivy,#quarantine,#bans) td::before{content:attr(data-label);color:var(--soft);font-size:.85rem}
+  :is(#containers,#trivy,#quarantine,#bans) td:first-child{font-weight:700}
+  :is(#containers,#trivy,#quarantine,#bans) .state-pill{justify-self:start}
+}
+/* Tableta: las secciones caben en dos líneas en lugar de quedar ocultas a la derecha */
+@media(min-width:561px) and (max-width:900px){
+  .tabs{flex-wrap:wrap;overflow:visible}
 }
 
 /* Pantallas anchas: el resumen pasa a dos columnas y aprovecha todo el ancho */
