@@ -33,6 +33,8 @@ const DEFAULT_SESSION_HOURS: u64 = 8;
 const MAX_SESSION_HOURS: u64 = 168;
 /// Sesiones simultáneas guardadas en memoria; al superarlo se descarta la más antigua.
 const MAX_SESSIONS: usize = 64;
+/// Tiempo durante el que el código usado para escribir sigue valiendo en esa sesión.
+const WRITE_WINDOW: Duration = Duration::from_secs(5 * 60);
 /// Ventana y presupuesto de intentos fallidos (compartidos por login y apagado).
 const WINDOW: Duration = Duration::from_secs(15 * 60);
 const MAX_FAILURES: usize = 10;
@@ -121,6 +123,8 @@ fn security_status(access: &Access) -> Response {
 struct Ledger {
     sessions: HashMap<(Scheme, String), Instant>,
     last_step: Option<u64>,
+    /// Código con el que cada sesión activó la escritura y hasta cuándo vale.
+    writers: HashMap<(Scheme, String), (String, Instant)>,
     failures: Vec<Instant>,
 }
 
@@ -146,6 +150,34 @@ impl Ledger {
             return false;
         };
         self.last_step = Some(matched);
+        true
+    }
+
+    /// Escribir exige un código TOTP aparte del login. El mismo código se acepta
+    /// en esa sesión durante WRITE_WINDOW; ya caducado se rechaza sin contar fallo.
+    fn authorize_write(
+        &mut self,
+        key: &[u8],
+        step: u64,
+        session: (Scheme, String),
+        supplied: &str,
+        now: Instant,
+    ) -> bool {
+        if supplied.is_empty() {
+            return false;
+        }
+        if let Some((code, until)) = self.writers.get(&session) {
+            if bool::from(code.as_bytes().ct_eq(supplied.as_bytes())) {
+                return *until > now;
+            }
+        }
+        if self.limited(now) || !self.accept_code(key, step, supplied, now) {
+            return false;
+        }
+        let sessions = &self.sessions;
+        self.writers.retain(|key, _| sessions.contains_key(key));
+        self.writers
+            .insert(session, (supplied.to_owned(), now + WRITE_WINDOW));
         true
     }
 
@@ -263,6 +295,20 @@ fn check_session(access: &Access, headers: &HeaderMap, poweroff: bool) -> Respon
             ))
     {
         return reply(StatusCode::FORBIDDEN, "");
+    }
+    if !poweroff
+        && value(headers, "x-homelab-write") == "1"
+        && !token.is_some_and(|token| {
+            ledger.authorize_write(
+                &access.key,
+                (access.current_step)(),
+                (scheme, token.to_owned()),
+                value(headers, "x-homelab-code"),
+                now,
+            )
+        })
+    {
+        return reply(StatusCode::UNAUTHORIZED, "");
     }
     reply(StatusCode::NO_CONTENT, "")
 }
@@ -593,6 +639,22 @@ mod tests {
                 .unwrap();
             assert_eq!(response.status(), expected);
         }
+    }
+
+    #[test]
+    fn writing_needs_its_own_code_which_expires() {
+        let mut ledger = Ledger::default();
+        let session = (Scheme::Lan, "abc".to_owned());
+        ledger.sessions.insert(session.clone(), Instant::now() + WINDOW);
+        let now = Instant::now();
+        let code = totp(KEY, 1);
+        assert!(!ledger.authorize_write(KEY, 1, session.clone(), "", now));
+        assert!(ledger.authorize_write(KEY, 1, session.clone(), &code, now));
+        assert!(ledger.authorize_write(KEY, 1, session.clone(), &code, now));
+        assert!(!ledger.authorize_write(KEY, 1, (Scheme::Vpn, "abc".into()), &code, now));
+        let failures = ledger.failures.len();
+        assert!(!ledger.authorize_write(KEY, 1, session, &code, now + WRITE_WINDOW));
+        assert_eq!(ledger.failures.len(), failures);
     }
 
     #[tokio::test]

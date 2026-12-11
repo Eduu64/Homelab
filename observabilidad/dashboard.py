@@ -174,7 +174,8 @@ class Dashboard:
         payload = dict(metrics=metrics, details=details, history=self.history.read(),
             recent=list(self.recent), host=host, os=os_name, ips=ips(), uptime=seconds,
             uptimeText=format_uptime(seconds), containers=self.containers, ssh=visible_ssh,
-            updated=updated, discord=discord, settings=settings, security=security, poweroff_available=self.poweroff_available and settings['editable'])
+            updated=updated, discord=discord, settings=settings, security=security, poweroff_available=self.poweroff_available and settings['editable'],
+            poweroff_totp_required=True)
         self.payload = json.dumps(payload, allow_nan=False).encode()
         remote = dict(payload, ips=[], ssh={'available': False, 'events': []},
                       settings=dict(settings, editable=False), poweroff_totp_required=True,

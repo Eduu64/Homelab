@@ -94,18 +94,29 @@ sh ./build-shared.sh
 mkdir -p nginx/generated-lan
 printf 'allow %s;\ndeny all;\n' "$lan_cidr" > nginx/generated-lan/access.tmp
 mv nginx/generated-lan/access.tmp nginx/generated-lan/access.conf
-# QuizBox: la edición va ligada al login TOTP. Nginx añade una clave interna
-# aleatoria a las peticiones ya autenticadas; nadie tiene que escribirla.
-if [ ! -s private-access/quizes-write-key ]; then
- (umask 077; python3 -c 'import secrets; print(secrets.token_urlsafe(32))' > private-access/quizes-write-key)
+# Escritura en las apps: Nginx comprueba el TOTP y sustituye lo que escribió la
+# persona por esta clave interna aleatoria, que nadie tiene que conocer.
+if [ ! -s private-access/write-key ]; then
+ (umask 077; python3 -c 'import secrets; print(secrets.token_urlsafe(32))' > private-access/write-key)
 fi
-printf 'map $backend $quiz_write_token {\n default "";\n "quizes:8080" "%s";\n}\n' "$(cat private-access/quizes-write-key)" > nginx/generated-lan/quiz-key.tmp
-chmod 0444 nginx/generated-lan/quiz-key.tmp
-mv -f nginx/generated-lan/quiz-key.tmp nginx/generated-lan/quiz-key.conf
-if [ -d ../QUIZES ] && ! grep -q '^QUIZES_WRITE_TOKEN=' ../QUIZES/.env 2>/dev/null; then
- (umask 077; printf 'QUIZES_WRITE_TOKEN=%s\n' "$(cat private-access/quizes-write-key)" >> ../QUIZES/.env)
- echo "QuizBox: vuelve a arrancarlo (docker compose up -d en ../QUIZES) para aplicar la clave."
-fi
+write_key=$(cat private-access/write-key)
+rm -f nginx/generated-lan/write-key.tmp
+{
+ for pair in quiz_write_token:quizes:8080 drive_write_token:drive:8090 boletines_write_token:boletines:3000; do
+  printf 'map $backend $%s {\n default "";\n "%s" "%s";\n}\n' "${pair%%:*}" "${pair#*:}" "$write_key"
+ done
+ printf 'map $host $monitor_write_key { default "%s"; }\n' "$write_key"
+} > nginx/generated-lan/write-key.tmp
+chmod 0444 nginx/generated-lan/write-key.tmp
+mv -f nginx/generated-lan/write-key.tmp nginx/generated-lan/write-key.conf
+for entry in ../QUIZES/.env:QUIZES_WRITE_TOKEN ../Drive-PDF/.env:NASPDF_TOKEN ../Boletines/.env:ADMIN_TOKEN observabilidad/.env:MONITOR_SETTINGS_TOKEN; do
+ file=${entry%:*}; name=${entry#*:}
+ [ -d "$(dirname "$file")" ] || continue
+ if ! grep -qx "$name=$write_key" "$file" 2>/dev/null; then
+  (umask 077; touch "$file"; { grep -v "^$name=" "$file" || true; printf '%s=%s\n' "$name" "$write_key"; } > "$file.tmp"; cat "$file.tmp" > "$file"; rm -f "$file.tmp")
+  echo "Vuelve a arrancar la app de $file para aplicar la clave."
+ fi
+done
 
 docker compose "$@" build proxy acceso crowdsec
 docker compose "$@" run --rm --no-deps --entrypoint nginx proxy -t

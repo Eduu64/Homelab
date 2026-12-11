@@ -45,8 +45,7 @@
 <h2 id="poweroff-title">Apagar el Intel Compute Stick</h2>
 <p>El equipo y sus servicios dejarán de estar disponibles hasta que se vuelva a encender.</p>
 <form id="poweroff-form">
-<label>Clave de ajustes de Monitor<input type="password" id="poweroff-token" required></label>
-<label id="poweroff-code-label" hidden>Código nuevo del autenticador<input id="poweroff-code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6"></label>
+<label id="poweroff-code-label">Código nuevo del autenticador<input id="poweroff-code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6"></label>
 <p id="poweroff-error" role="status"></p>
 <div class="poweroff-actions"><button type="button" class="action" id="poweroff-cancel" autofocus>Cancelar</button><button type="submit" class="action poweroff-button" id="poweroff-confirm">Confirmar apagado</button></div>
 </form>
@@ -87,7 +86,7 @@
 <label>Notificar accesos SSH aceptados<input name="sshDiscord" type="checkbox"></label></fieldset>
 <fieldset><legend>Privacidad del panel</legend>
 <label>Mostrar IP y usuario de los accesos SSH en la LAN<input name="sshDetails" type="checkbox"></label></fieldset>
-<label>Clave de ajustes<input id="settings-token" type="password" autocomplete="off" required></label>
+<label>Código del autenticador<input id="settings-token" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>
 <button class="action" type="submit">Guardar ajustes</button>
 </form><p id="settings-result" role="status"></p></section>
 <footer class="footer"><span id="discord-summary">Discord · sin datos</span><span id="docker-summary">Docker · sin datos</span></footer>

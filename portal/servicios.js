@@ -131,13 +131,13 @@ form.addEventListener('submit',async event=>{
       return [name,field.type==='checkbox'?field.checked:Number(field.value)];
     }));
     const response=await fetch('/monitor/api/settings',{method:'PUT',headers:{'Content-Type':'application/json','X-Monitor-Token':token.value},body:JSON.stringify(data)});
+    if(response.status===401)throw Error('Código incorrecto o ya usado. Espera al siguiente.');
     const saved=await response.json();
     if(!response.ok)throw Error(saved.error);
     editing=false;
     if(current)current.settings=saved;
     syncSettings(saved);
     result.textContent='Ajustes guardados.';
-    token.value='';
   }catch(error){result.textContent=error.message;}finally{button.disabled=false;}
 });
 const poweroffDialog=$('poweroff-dialog');
@@ -147,8 +147,7 @@ let poweroffSent=false;
 
 $('poweroff').addEventListener('click',()=>{
   $('poweroff-error').textContent='';
-  $('poweroff-code-label').hidden = !current?.poweroff_totp_required;
-  $('poweroff-code').required = Boolean(current?.poweroff_totp_required);
+  $('poweroff-code').required = true;
   poweroffDialog.showModal();
 });
 $('poweroff-cancel').addEventListener('click',()=>poweroffDialog.close());
@@ -163,12 +162,12 @@ poweroffForm.addEventListener('submit',async event=>{
   $('poweroff-confirm').disabled=true;
   $('poweroff-cancel').disabled=true;
   $('poweroff-error').textContent='';
-  const token=$('poweroff-token').value;
   try{
     const response=await fetch('/monitor/api/poweroff',{
-      method:'POST',headers:{'X-Monitor-Token':token, 'X-Homelab-Poweroff-Code': $('poweroff-code').value},signal:AbortSignal.timeout(15000),
+      method:'POST',headers:{'X-Homelab-Poweroff-Code': $('poweroff-code').value},signal:AbortSignal.timeout(15000),
     }).catch(()=>null);
     if(!response)throw Error('No se pudo confirmar la orden. Comprueba si el equipo sigue encendido.');
+    if(response.status===401||response.status===403)throw Error('Código incorrecto o ya usado. Espera al siguiente.');
     const result=await response.json();
     if(response.status!==202 || !result.ok)throw Error(result.error || 'No se confirmó el apagado.');
     poweroffSent=true;
@@ -179,7 +178,6 @@ poweroffForm.addEventListener('submit',async event=>{
     $('poweroff-error').textContent=error.message;
   }finally{
     poweroffPending=false;
-    $('poweroff-token').value='';
     $('poweroff-confirm').disabled=false;
     $('poweroff-cancel').disabled=false;
   }
