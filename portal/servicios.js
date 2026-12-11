@@ -32,12 +32,12 @@ function table(target, headings, values) {
   const body=table.createTBody();
   for(const valuesRow of values){
     const row=body.insertRow();
-    for(const value of valuesRow){
-      const cell=row.insertCell();
+    valuesRow.forEach((value,i)=>{
+      const cell=row.insertCell();cell.dataset.label=headings[i];
       if(value&&typeof value==='object'){
         const pill=document.createElement('span');pill.className=value.className;pill.textContent=value.text;cell.append(pill);
       } else cell.textContent=value;
-    }
+    });
   }
   wrap.replaceChildren(table);
   syncTableFocus(wrap);
@@ -229,13 +229,15 @@ function status() {
   $('last').textContent=current?'Última lectura · '+timeLabel(current.updated*1000):'Sin lecturas';
 }
 const palette = getComputedStyle(document.documentElement);
+// Los colores se leen al dibujar para seguir el tema elegido con el botón
 const chartSeries = {
-  'live-chart': [['cpu',palette.getPropertyValue('--s1')]],
-  'history-chart': [['cpu',palette.getPropertyValue('--s1')],['ram',palette.getPropertyValue('--s2')],['temp',palette.getPropertyValue('--s3')]],
+  'live-chart': [['cpu','--s1']],
+  'history-chart': [['cpu','--s1'],['ram','--s2'],['temp','--s3']],
 };
 function drawChart(id,d){
-  chart(id,id==='live-chart'?d.recent:d.history,chartSeries[id]);
+  chart(id,id==='live-chart'?d.recent:d.history,chartSeries[id].map(([k,v])=>[k,palette.getPropertyValue(v)]));
 }
+addEventListener('homelab-tema',()=>{if(current)for(const id of Object.keys(chartSeries))drawChart(id,current);});
 function draw(d) {
   const config=d.settings;
   $('identity').textContent=[d.host,d.os].filter(Boolean).join(' · ');
@@ -386,13 +388,22 @@ function carousel(track){
   if(carousels.has(track))return carousels.get(track);
   const box=track.closest('.carrusel'),dots=box.querySelector('.puntos'),prev=box.querySelector('[data-prev]'),next=box.querySelector('[data-next]');
   const items=()=>[...track.children].filter(el=>!el.classList.contains('vacio'));
-  const step=()=>{const first=items()[0];return first?first.offsetWidth+14:1;};
-  const index=()=>Math.round(track.scrollLeft/step());
-  const go=i=>{const list=items();if(!list.length)return;i=Math.max(0,Math.min(list.length-1,i));track.scrollTo({left:list[i].offsetLeft-track.offsetLeft});};
+  /* Una parada por cada posición a la que el scroll llega de verdad: si caben varias
+     tarjetas a la vez, las últimas comparten la posición final y no tienen punto propio. */
+  const stops=()=>{
+    const list=items();if(!list.length)return[];
+    const max=Math.max(0,track.scrollWidth-track.clientWidth),base=list[0].offsetLeft,out=[];
+    for(const el of list){const x=Math.min(max,el.offsetLeft-base);if(!out.length||x-out.at(-1)>4)out.push(x);}
+    if(max-out.at(-1)>4)out.push(max);
+    return out;
+  };
+  const index=()=>{const s=stops(),x=track.scrollLeft;let m=0;s.forEach((v,i)=>{if(Math.abs(v-x)<Math.abs(s[m]-x))m=i;});return m;};
+  const go=i=>{const s=stops();if(!s.length)return;track.scrollTo({left:s[Math.max(0,Math.min(s.length-1,i))]});};
   const sync=()=>{
-    const list=items(),i=index();
-    if(dots.children.length!==list.length)dots.replaceChildren(...list.map((_,j)=>{const b=document.createElement('button');b.type='button';b.setAttribute('aria-label',(j+1)+' de '+list.length);b.addEventListener('click',()=>go(j));return b;}));
+    const s=stops(),i=index();
+    if(dots.children.length!==s.length)dots.replaceChildren(...s.map((_,j)=>{const b=document.createElement('button');b.type='button';b.setAttribute('aria-label',(j+1)+' de '+s.length);b.addEventListener('click',()=>go(j));return b;}));
     [...dots.children].forEach((b,j)=>b.setAttribute('aria-current',String(j===i)));
+    dots.style.visibility=s.length<2?"hidden":"";
     prev.disabled=track.scrollLeft<4;next.disabled=track.scrollLeft+track.clientWidth>=track.scrollWidth-4;
   };
   prev.addEventListener('click',()=>go(index()-1));
