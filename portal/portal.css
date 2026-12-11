@@ -10,7 +10,7 @@ button{color:inherit;cursor:pointer}
 :focus-visible{outline:3px solid var(--mos);outline-offset:3px}
 .muted,small{color:var(--soft)}
 ::selection{background:#d8def3}
-.skip-link{position:absolute;inset:8px auto auto 8px;z-index:10;background:var(--ink);color:#fff;padding:.65rem;border-radius:8px;transform:translateY(-150%)}
+.skip-link{position:absolute;inset:8px auto auto 8px;z-index:10;background:var(--ink);color:var(--page);padding:.65rem;border-radius:8px;transform:translateY(-150%)}
 .skip-link:focus{transform:none}
 
 /* Estructura: barra lateral neutra a toda la altura */
@@ -31,7 +31,7 @@ button{color:inherit;cursor:pointer}
 .app-label small{display:none}
 .app-arrow{opacity:.6;font-size:.9rem}
 .logout{order:9;margin-top:auto;width:100%}
-.cuerpo{padding:22px clamp(16px,3vw,40px) 40px;display:grid;gap:22px;align-content:start;max-width:1280px;width:100%}
+.cuerpo{padding:22px clamp(16px,3vw,48px) 40px;display:grid;gap:22px;align-content:start;max-width:2400px;width:100%;margin-inline:auto}
 .cuerpo>[data-section]{display:grid;gap:22px}
 .cuerpo>[data-section][hidden]{display:none}
 .bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
@@ -152,7 +152,7 @@ td:first-child{white-space:normal}
 .carrusel{display:grid;gap:.8rem}
 .car-nav{display:flex;gap:.5rem;margin-left:auto}
 .car-btn{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;border:2px solid var(--ink);background:var(--card);color:var(--ink);transition:background-color .15s,transform .15s,opacity .15s}
-.car-btn:hover:not(:disabled){background:var(--mos)}
+.car-btn:hover:not(:disabled){background:var(--mos);border-color:var(--mos);color:#1c2133}
 .car-btn:active:not(:disabled){transform:scale(.9)}
 .car-btn:disabled{opacity:.28;cursor:default}
 .car-btn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round}
@@ -160,7 +160,7 @@ td:first-child{white-space:normal}
 .pista::-webkit-scrollbar{display:none}
 .pista>*{scroll-snap-align:start}
 .pista .vacio{grid-column:1/-1}
-.puntos{display:flex;justify-content:center;flex-wrap:wrap;gap:2px}
+.puntos{display:flex;justify-content:center;flex-wrap:wrap;gap:0 2px}
 .puntos button{width:26px;height:26px;border:0;background:none;padding:0;display:grid;place-items:center}
 .puntos button::before{content:"";width:8px;height:8px;border-radius:4px;background:var(--edge);transition:width .25s,background-color .25s}
 .puntos button[aria-current=true]::before{width:22px;background:var(--ane)}
@@ -197,10 +197,52 @@ td:first-child{white-space:normal}
   .app-launcher h2{margin:0 .2rem 6px}
   .service-list{grid-template-columns:repeat(auto-fit,minmax(9.5rem,1fr));gap:8px}
   .service-card{border:1px solid var(--edge);background:var(--card);color:var(--ink)}
-  .hero{grid-template-columns:1fr}
-  .hero-art{grid-row:1;max-width:240px;width:100%;justify-self:center}
+  .hero-art{max-width:300px;width:100%;justify-self:center}
 }
-@media(max-width:560px){.grid{gap:10px}.metric,.panel{padding:14px}.axis{padding-left:40px}#settings-form label{flex-wrap:wrap}}
+@media(max-width:640px){
+  .hero{grid-template-columns:1fr}
+  .hero-art{grid-row:1;max-width:240px}
+}
+@media(max-width:560px){
+  .grid{gap:10px}.metric,.panel{padding:14px}.axis{padding-left:40px}#settings-form label{flex-wrap:wrap}
+  /* Aplicaciones en una fila deslizable para que el resumen asome antes */
+  .service-list{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:max-content;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;padding-bottom:2px}
+  .service-list::-webkit-scrollbar{display:none}
+  .service-card{scroll-snap-align:start}
+  .puntos button{width:18px}
+}
+
+/* Pantallas anchas: el resumen pasa a dos columnas y aprovecha todo el ancho */
+@media(min-width:1500px){
+  #resumen{grid-template-columns:minmax(0,1.75fr) minmax(0,1fr)}
+  #resumen>.hero{grid-column:1;grid-row:1}
+  #resumen>.grid{grid-column:2;grid-row:1;grid-template-columns:repeat(2,minmax(0,1fr))}
+  #resumen>.cpu-panel{grid-column:1;grid-row:2}
+  #resumen>.car-act{grid-column:2;grid-row:2;align-content:start}
+  #resumen>.car-cajas{grid-column:1/-1;grid-row:3}
+  .metric{display:grid;align-content:center}
+  .metric small{min-height:1.3em}
+  /* La actividad cabe entera junto a la gráfica: rejilla en lugar de carrusel */
+  #resumen>.car-act .pista{grid-auto-flow:row;grid-template-columns:repeat(auto-fill,minmax(13.5rem,1fr));overflow:visible;scroll-snap-type:none}
+  #resumen>.car-act .car-nav,#resumen>.car-act .puntos{display:none}
+  .chart{height:clamp(200px,13vw,300px)}
+  .hero-art .stick{max-width:400px}
+}
+@media(min-width:2200px){
+  body{font-size:17px}
+  .pista{grid-auto-columns:17rem}
+}
+
+/* Tema oscuro: sigue la preferencia del sistema. La cabecera añil y Pincho no cambian */
+@media(prefers-color-scheme:dark){
+  :root{color-scheme:dark;--page:#10131b;--card:#181c28;--side:#131722;--edge:#2a3043;--ink:#e9ebf3;--soft:#a4aac0;--ane:#8d9de3;--wash:#222a3d;--green:#6fd193;--green-w:#173222;--red:#ff8f8f;--red-w:#3b1d23;--s1:#9fb0ee;--s2:#6f7fc0;--s3:#c9ab8a;--chart-grid:#2c3347}
+  ::selection{background:#3a4772}
+  .hero{background:#222f57}
+  .hero-art::before{background:#2c3c6c}
+  .caja .dib{background:#d9deef}
+  .poweroff-button,#poweroff-dialog .poweroff-button{border-color:#8a4a4a}
+  #poweroff-dialog{border-color:var(--edge)}
+}
 
 /* Movimiento: solo si el sistema lo permite */
 @media(prefers-reduced-motion:no-preference){
