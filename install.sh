@@ -94,6 +94,18 @@ sh ./build-shared.sh
 mkdir -p nginx/generated-lan
 printf 'allow %s;\ndeny all;\n' "$lan_cidr" > nginx/generated-lan/access.tmp
 mv nginx/generated-lan/access.tmp nginx/generated-lan/access.conf
+# QuizBox: la edición va ligada al login TOTP. Nginx añade una clave interna
+# aleatoria a las peticiones ya autenticadas; nadie tiene que escribirla.
+if [ ! -s private-access/quizes-write-key ]; then
+ (umask 077; python3 -c 'import secrets; print(secrets.token_urlsafe(32))' > private-access/quizes-write-key)
+fi
+printf 'map $backend $quiz_write_token {\n default "";\n "quizes:8080" "%s";\n}\n' "$(cat private-access/quizes-write-key)" > nginx/generated-lan/quiz-key.tmp
+chmod 0444 nginx/generated-lan/quiz-key.tmp
+mv -f nginx/generated-lan/quiz-key.tmp nginx/generated-lan/quiz-key.conf
+if [ -d ../QUIZES ] && ! grep -q '^QUIZES_WRITE_TOKEN=' ../QUIZES/.env 2>/dev/null; then
+ (umask 077; printf 'QUIZES_WRITE_TOKEN=%s\n' "$(cat private-access/quizes-write-key)" >> ../QUIZES/.env)
+ echo "QuizBox: vuelve a arrancarlo (docker compose up -d en ../QUIZES) para aplicar la clave."
+fi
 
 docker compose "$@" build proxy acceso crowdsec
 docker compose "$@" run --rm --no-deps --entrypoint nginx proxy -t
