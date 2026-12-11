@@ -72,7 +72,7 @@ function chart(id, points, series) {
     const y=bottom-i*(bottom-top)/4;
     ctx.fillStyle=palette.getPropertyValue('--soft');ctx.fillText(i*25+" %",2,y);
     if(series.some(([key])=>key==='temp')){
-      ctx.fillStyle=palette.getPropertyValue('--orange');ctx.fillText(i*tempMax/4+" °C",right+7,y);
+      ctx.fillStyle=palette.getPropertyValue('--s3');ctx.fillText(i*tempMax/4+" °C",right+7,y);
     }
     ctx.strokeStyle=palette.getPropertyValue('--chart-grid');ctx.setLineDash([6,8]);ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(right,y);ctx.stroke();
   }
@@ -223,12 +223,15 @@ function status() {
   badge.className = 'badge ' + level;
   if (badge.textContent !== label) badge.textContent = label;
   $('stick').dataset.state=level;
+  const mood=level==='good'?'Todo en marcha. Pincho está tranquilo.':level==='warn'?'Algo necesita atención y Pincho está sudando.':
+    level==='down'?'Pincho no consigue hablar con el servidor.':current?'Las lecturas se han parado y Pincho se ha dormido.':'Pincho espera las primeras lecturas.';
+  if($('mood').textContent!==mood)$('mood').textContent=mood;
   $('last').textContent=current?'Última lectura · '+timeLabel(current.updated*1000):'Sin lecturas';
 }
 const palette = getComputedStyle(document.documentElement);
 const chartSeries = {
-  'live-chart': [['cpu',palette.getPropertyValue('--blue')]],
-  'history-chart': [['cpu',palette.getPropertyValue('--blue')],['ram',palette.getPropertyValue('--violet')],['temp',palette.getPropertyValue('--orange')]],
+  'live-chart': [['cpu',palette.getPropertyValue('--s1')]],
+  'history-chart': [['cpu',palette.getPropertyValue('--s1')],['ram',palette.getPropertyValue('--s2')],['temp',palette.getPropertyValue('--s3')]],
 };
 function drawChart(id,d){
   chart(id,id==='live-chart'?d.recent:d.history,chartSeries[id]);
@@ -243,11 +246,13 @@ function draw(d) {
     card.querySelector('strong').textContent=v==null?'—':formatValue(v)+(k==='temp'?' °C':' %');
     card.querySelector('progress').value=v??0;
     card.querySelector('small').textContent=d.details[k]??'';
+    card.classList.toggle('alto',k==='temp'&&v!=null&&v>=config.warn);
   }
   const active=d.containers?.filter(c=>c.state==='running').length;
   const docker=d.containers===null?'No disponible':active+'/'+d.containers.length+' activos';
   $('docker-count').textContent=docker; $('docker-summary').textContent='Docker · '+docker;
   const ordered=[...(d.containers??[])].sort((a,b)=>(a.state==='running')-(b.state==='running')||a.name.localeCompare(b.name));
+  drawBoxes(ordered,d.containers===null?'Docker no responde.':docker);
   table('containers',['Contenedor','Estado','CPU','RAM usada','% del límite','Imagen'],ordered.map(c=>[c.name,stateCell(c.state),formatValue(c.cpu,' %'),c.ram??'—',formatValue(c.ramPct,' %'),c.image??'—']));
   $('ssh-state').textContent=d.ssh.available?(d.ssh.events.length?'Últimos accesos':'Sin accesos recientes'):'Registro no disponible';
   rows('ssh-events',d.ssh.events.map(e=>[e.time,[e.user,e.ip].filter(Boolean).join(' · ') || 'Acceso aceptado']));
@@ -255,6 +260,7 @@ function draw(d) {
   $('discord-summary').textContent='Discord · '+discord;
   rows('discord-info',[['Estado',discord,d.discord.ok?'good':''],['Último intento',d.discord.last===null?'—':timeLabel(d.discord.last*1000)],['Avisos SSH',config.sshDiscord?'Activados':'Desactivados'],['Informe',config.reportMinutes? 'Cada '+config.reportMinutes+' min':'Desactivado']]);
   drawSecurity(d.security);
+  drawActivity();
   syncSettings(config);
   for(const id of Object.keys(chartSeries))drawChart(id,d);
   status();
@@ -364,6 +370,7 @@ async function refreshBans(){
     $('bans-state').textContent=!data.enabled?'CrowdSec no está configurado.':data.synced==null?'Esperando a CrowdSec…':
       data.count?data.count+' IP(s) bloqueadas. Para desbloquear: docker compose exec crowdsec cscli decisions delete --ip IP':'Ninguna IP bloqueada.';
     $('security-summary').textContent='CrowdSec · '+(data.enabled&&data.synced!=null&&data.synced<60?'activo':'sin conexión');
+    lastBans=data;drawActivity();
     table('bans',['IP','Motivo','Queda'],data.blocked.map(b=>[b.value,b.reason,hours(b.remaining)]));
   }catch{
     $('bans-state').textContent='No se pudo consultar CrowdSec.';
@@ -371,3 +378,70 @@ async function refreshBans(){
 }
 refreshBans();
 setInterval(refreshBans,30000);
+
+/* Carruseles de contenedores y actividad */
+let lastBans=null;
+const carousels=new Map();
+function carousel(track){
+  if(carousels.has(track))return carousels.get(track);
+  const box=track.closest('.carrusel'),dots=box.querySelector('.puntos'),prev=box.querySelector('[data-prev]'),next=box.querySelector('[data-next]');
+  const items=()=>[...track.children].filter(el=>!el.classList.contains('vacio'));
+  const step=()=>{const first=items()[0];return first?first.offsetWidth+14:1;};
+  const index=()=>Math.round(track.scrollLeft/step());
+  const go=i=>{const list=items();if(!list.length)return;i=Math.max(0,Math.min(list.length-1,i));track.scrollTo({left:list[i].offsetLeft-track.offsetLeft});};
+  const sync=()=>{
+    const list=items(),i=index();
+    if(dots.children.length!==list.length)dots.replaceChildren(...list.map((_,j)=>{const b=document.createElement('button');b.type='button';b.setAttribute('aria-label',(j+1)+' de '+list.length);b.addEventListener('click',()=>go(j));return b;}));
+    [...dots.children].forEach((b,j)=>b.setAttribute('aria-current',String(j===i)));
+    prev.disabled=track.scrollLeft<4;next.disabled=track.scrollLeft+track.clientWidth>=track.scrollWidth-4;
+  };
+  prev.addEventListener('click',()=>go(index()-1));
+  next.addEventListener('click',()=>go(index()+1));
+  track.addEventListener('keydown',e=>{if(e.key==='ArrowRight'){e.preventDefault();go(index()+1);}if(e.key==='ArrowLeft'){e.preventDefault();go(index()-1);}});
+  track.addEventListener('scroll',sync,{passive:true});
+  const carouselObserver=new ResizeObserver(sync);carouselObserver.observe(track);
+  carousels.set(track,sync);return sync;
+}
+function fill(track,cards,empty){
+  if(!cards.length){const p=document.createElement('p');p.className='muted vacio';p.textContent=empty;track.replaceChildren(p);}
+  else track.replaceChildren(...cards);
+  carousel(track)();
+}
+function drawBoxes(list,summary){
+  $('cajas-count').textContent=summary;
+  const model=$('t-caja').content.firstElementChild;
+  fill($('cajas'),list.map(c=>{
+    const card=model.cloneNode(true),[text,level]=STATES[c.state]??[c.state,'idle'];
+    card.classList.toggle('mal',c.state!=='running');
+    card.querySelector('h3').textContent=c.name;
+    const pill=card.querySelector('.state-pill');pill.textContent=text;pill.classList.add(level);
+    card.querySelector('small').textContent=c.state==='running'?'CPU '+formatValue(c.cpu,' %')+' · '+(c.ram??'—'):(c.image??'');
+    return card;
+  }),'Docker no responde o no hay contenedores.');
+}
+const ICONS={ssh:'M4 8h40v32H4z M12 18l7 5-7 5m11 0h9',bloq:'M24 5l15 6v11c0 9-6 15-15 20-9-5-15-11-15-20V11z M17 17l14 14m0-14L17 31',ok:'M24 5l15 6v11c0 9-6 15-15 20-9-5-15-11-15-20V11z M16 24l6 6 11-12',disc:'M8 10h32v22H22l-9 7v-7H8z M16 21h16'};
+function eventCard(icon,title,detail,when){
+  const card=document.createElement('article');card.className='ev';
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 48 48');svg.setAttribute('aria-hidden','true');
+  const path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d',ICONS[icon]);svg.append(path);
+  const h=document.createElement('h3');h.textContent=title;
+  const small=document.createElement('small');small.textContent=detail;
+  card.append(svg,h,small);
+  if(when){const t=document.createElement('time');t.textContent=when;card.append(t);}
+  return card;
+}
+function drawActivity(){
+  const cards=[];
+  if(current?.ssh?.available)for(const e of current.ssh.events.slice(0,4))cards.push(eventCard('ssh','Acceso SSH aceptado',[e.user,e.ip].filter(Boolean).join(' · ')||'Acceso aceptado',e.time));
+  if(lastBans?.enabled)cards.push(lastBans.count?eventCard('bloq',lastBans.count+' IP bloqueada'+(lastBans.count>1?'s':'')+' por CrowdSec','Detalle en Seguridad',''):eventCard('ok','CrowdSec vigilando','Ninguna IP bloqueada ahora',''));
+  if(current?.discord&&current.discord.last!==null)cards.push(eventCard('disc',current.discord.ok?'Aviso enviado a Discord':'Fallo al enviar a Discord','Último intento',timeLabel(current.discord.last*1000)));
+  fill($('actividad'),cards,'Sin actividad reciente.');
+}
+
+/* Aparición suave al hacer scroll, apagada con «reducir movimiento» */
+if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&'IntersectionObserver' in window){
+  document.documentElement.classList.add('rv-on');
+  const revealObserver=new IntersectionObserver(entries=>{for(const e of entries)if(e.isIntersecting){e.target.classList.add('in');revealObserver.unobserve(e.target);}},{rootMargin:'0px 0px -8% 0px',threshold:.12});
+  document.querySelectorAll('.rv').forEach(el=>revealObserver.observe(el));
+}
+document.addEventListener('visibilitychange',()=>document.body.classList.toggle('pausa',document.hidden));
