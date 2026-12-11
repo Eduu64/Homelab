@@ -43,6 +43,7 @@ services:
     - boletines
     - latex
     - calculo
+    - lan
   calculo:
     image: calculo-intensivo:local
     pull_policy: never
@@ -223,6 +224,10 @@ services:
       retries: 3
       start_period: 10s
 networks:
+  # Solo para publicar los puertos en la LAN; sin NAT no hay salida a internet.
+  lan:
+    driver_opts:
+      com.docker.network.bridge.enable_ip_masquerade: "false"
   salida: {}
   auth:
     internal: true

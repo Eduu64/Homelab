@@ -8,3 +8,9 @@
 /acceso/target/
 __pycache__/
 /seguridad/
+
+# Generados en el servidor (claves y certificados): nunca al repositorio.
+/nginx/generated/
+/nginx/generated-https/
+/private-pki/
+/tls/

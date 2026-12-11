@@ -39,6 +39,7 @@ import urllib.request
 TOKEN = os.getenv("DISCORD_TOKEN", "")
 REPORT_CHANNEL = os.getenv("REPORT_CHANNEL_ID", "")
 ALERT_CHANNEL = os.getenv("ALERT_CHANNEL_ID", "")
+SECURITY_CHANNEL = os.getenv("SECURITY_CHANNEL_ID", "") or ALERT_CHANNEL
 MENTION_USER = os.getenv("DISCORD_USER_ID", "")  # opcional: te menciona en las alertas
 REPORT_EVERY = max(0, int(os.getenv("REPORT_INTERVAL_MIN", "60"))) * 60  # 0 = sin informes
 CHECK_EVERY = int(os.getenv("TEMP_CHECK_SECONDS", "5"))
@@ -978,7 +979,7 @@ def main():
 
     def ssh_notice(count):
         if settings_store.values["sshDiscord"]:
-            if not send_embed(ALERT_CHANNEL, "Acceso SSH aceptado", f"{HOST} · {count} acceso(s) nuevo(s)",
+            if not send_embed(SECURITY_CHANNEL, "Acceso SSH aceptado", f"{HOST} · {count} acceso(s) nuevo(s)",
                               color=C_REPORT, footer="Monitor · Seguridad", timeout=5, retries=1):
                 log("No se pudo enviar el aviso SSH a Discord")
 
