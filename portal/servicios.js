@@ -229,13 +229,15 @@ function status() {
   $('last').textContent=current?'Última lectura · '+timeLabel(current.updated*1000):'Sin lecturas';
 }
 const palette = getComputedStyle(document.documentElement);
+// Los colores se leen al dibujar para seguir el tema elegido con el botón
 const chartSeries = {
-  'live-chart': [['cpu',palette.getPropertyValue('--s1')]],
-  'history-chart': [['cpu',palette.getPropertyValue('--s1')],['ram',palette.getPropertyValue('--s2')],['temp',palette.getPropertyValue('--s3')]],
+  'live-chart': [['cpu','--s1']],
+  'history-chart': [['cpu','--s1'],['ram','--s2'],['temp','--s3']],
 };
 function drawChart(id,d){
-  chart(id,id==='live-chart'?d.recent:d.history,chartSeries[id]);
+  chart(id,id==='live-chart'?d.recent:d.history,chartSeries[id].map(([k,v])=>[k,palette.getPropertyValue(v)]));
 }
+addEventListener('homelab-tema',()=>{if(current)for(const id of Object.keys(chartSeries))drawChart(id,current);});
 function draw(d) {
   const config=d.settings;
   $('identity').textContent=[d.host,d.os].filter(Boolean).join(' · ');

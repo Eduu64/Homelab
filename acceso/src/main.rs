@@ -237,7 +237,7 @@ fn reply(status: StatusCode, body: impl Into<Body>) -> Response {
         [
             ("cache-control", "no-store"),
             ("content-type", "text/html; charset=utf-8"),
-            ("content-security-policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-b5jhy/Z0bm4EWq4N0opbxlH8ML6uYrwedj7tmlM1ZnA='; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"),
+            ("content-security-policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-k1zWAwY6JRkrJ9m+VrmxPNIPiqJZK7bQSrdbMR8TvkU=' 'sha256-b5jhy/Z0bm4EWq4N0opbxlH8ML6uYrwedj7tmlM1ZnA='; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"),
         ],
         body.into(),
     ).into_response()

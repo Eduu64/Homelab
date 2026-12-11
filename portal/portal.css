@@ -254,16 +254,23 @@ td:first-child{white-space:normal}
   .pista{grid-auto-columns:17rem}
 }
 
-/* Tema oscuro: sigue la preferencia del sistema. La cabecera añil y Pincho no cambian */
+/* Tema oscuro: sigue al sistema salvo que se elija Claro u Oscuro con el botón de tema (tema.js). La cabecera añil y Pincho no cambian */
 @media(prefers-color-scheme:dark){
-  :root{color-scheme:dark;--page:#10131b;--card:#181c28;--side:#131722;--edge:#2a3043;--ink:#e9ebf3;--soft:#a4aac0;--ane:#8d9de3;--wash:#222a3d;--green:#6fd193;--green-w:#173222;--red:#ff8f8f;--red-w:#3b1d23;--s1:#9fb0ee;--s2:#6f7fc0;--s3:#c9ab8a;--chart-grid:#2c3347}
-  ::selection{background:#3a4772}
-  .hero{background:#222f57}
-  .hero-art::before{background:#2c3c6c}
-  .caja .dib{background:#d9deef}
-  .poweroff-button,#poweroff-dialog .poweroff-button{border-color:#8a4a4a}
-  #poweroff-dialog{border-color:var(--edge)}
+  :root:not([data-theme=light]){color-scheme:dark;--page:#10131b;--card:#181c28;--side:#131722;--edge:#2a3043;--ink:#e9ebf3;--soft:#a4aac0;--ane:#8d9de3;--wash:#222a3d;--green:#6fd193;--green-w:#173222;--red:#ff8f8f;--red-w:#3b1d23;--s1:#9fb0ee;--s2:#6f7fc0;--s3:#c9ab8a;--chart-grid:#2c3347}
+  :root:not([data-theme=light])::selection{background:#3a4772}
+  :root:not([data-theme=light]) .hero{background:#222f57}
+  :root:not([data-theme=light]) .hero-art::before{background:#2c3c6c}
+  :root:not([data-theme=light]) .caja .dib{background:#d9deef}
+  :root:not([data-theme=light]) .poweroff-button,:root:not([data-theme=light]) #poweroff-dialog .poweroff-button{border-color:#8a4a4a}
+  :root:not([data-theme=light]) #poweroff-dialog{border-color:var(--edge)}
 }
+:root[data-theme=dark]{color-scheme:dark;--page:#10131b;--card:#181c28;--side:#131722;--edge:#2a3043;--ink:#e9ebf3;--soft:#a4aac0;--ane:#8d9de3;--wash:#222a3d;--green:#6fd193;--green-w:#173222;--red:#ff8f8f;--red-w:#3b1d23;--s1:#9fb0ee;--s2:#6f7fc0;--s3:#c9ab8a;--chart-grid:#2c3347}
+:root[data-theme=dark]::selection{background:#3a4772}
+:root[data-theme=dark] .hero{background:#222f57}
+:root[data-theme=dark] .hero-art::before{background:#2c3c6c}
+:root[data-theme=dark] .caja .dib{background:#d9deef}
+:root[data-theme=dark] .poweroff-button,:root[data-theme=dark] #poweroff-dialog .poweroff-button{border-color:#8a4a4a}
+:root[data-theme=dark] #poweroff-dialog{border-color:var(--edge)}
 
 /* Movimiento: solo si el sistema lo permite */
 @media(prefers-reduced-motion:no-preference){
@@ -289,3 +296,11 @@ td:first-child{white-space:normal}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 .app-label strong{font-weight:600}
+
+/* Botón de tema: Sistema → Claro → Oscuro */
+.bar-der{display:flex;align-items:center;gap:10px;margin-left:auto}
+.tema-btn{display:inline-flex;align-items:center;gap:.4rem;min-height:36px;padding:.25rem .75rem;border-radius:999px;border:1px solid var(--edge);background:var(--card);color:var(--ink);font:inherit;font-size:.88rem;font-weight:700;cursor:pointer}
+.tema-btn:hover{background:var(--wash)}
+.tema-btn svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tema-btn g{display:none}
+.tema-btn[data-tema=auto] .i-auto,.tema-btn[data-tema=light] .i-light,.tema-btn[data-tema=dark] .i-dark,.tema-btn:not([data-tema]) .i-auto{display:inline}
