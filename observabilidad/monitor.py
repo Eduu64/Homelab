@@ -4,9 +4,7 @@
 Canal de INFORMES (silenciado por ti), texto plano con bloques de código:
   - Arranque del equipo con resumen (uptime, sistema, CPU, RAM, Docker).
   - Aviso cuando cambia la IP privada.
-  - Informe periódico detallado: CPU y top de procesos, RAM/swap, discos por
-    partición real, temperaturas con tendencia y máximas, tráfico de red y
-    ficha completa de cada contenedor (estado, salud, imagen, CPU/RAM, reinicios).
+  - Informe periódico con el mismo resumen que al arrancar
 
 Canal de ALERTAS (con notificación), embeds con color:
   - Temperatura alta (naranja), apagado térmico y contenedor caído (rojo),
@@ -163,31 +161,6 @@ def render_chart(kind, *args):
     except Exception as error:
         log(f"Imagen omitida: {error}")
         return None
-
-
-def send_dashboard_report(report):
-    metrics = report["metrics"]
-    containers = report.get("containers")
-    values = [("CPU", "cpu", "%"), ("RAM", "ram", "%"),
-              ("Temperatura", "temp", " °C"), ("Disco", "disk", "%")]
-    fields = [(label, f"**{value:.1f}{unit}**".replace(".", ",") if (value := metrics.get(key)) is not None else "Sin lectura", True)
-              for label, key, unit in values]
-    if containers is None:
-        fields.append(("Docker", "Sin lectura"))
-    else:
-        running = sum(item["state"] == "running" for item in containers)
-        listing = "\n".join(f"{item['name']} · {item['state']}" for item in containers[:20])
-        fields.append((f"Docker · {running}/{len(containers)} activos", listing or "Sin contenedores"))
-    address = ", ".join(report["ips"]) or "Sin IP detectada"
-    desc = f"{report['host']} · {report['os']}\n{address} · {report['uptimeText']} de actividad"
-    temp = metrics.get("temp")
-    warning = (temp is not None and temp >= report["settings"]["warn"]) or containers is None or any(
-        item["state"] != "running" for item in containers or [])
-    image = render_chart("metrics", metrics) if report["settings"]["discordChart"] else None
-    state = "Requiere atención" if warning else "Informe del sistema"
-    return send_embed(REPORT_CHANNEL, state, desc, C_WARN if warning else C_OK, fields,
-                      footer="Monitor · Informe periódico", image=image,
-                      image_description="Procesador, memoria, temperatura y disco. Valores en el mensaje.")
 
 
 def _chunks(text, limit=1990):
@@ -839,50 +812,14 @@ def snapshot(temps):
 
 
 # ------------------------------------------------- Mensajes compuestos
-def build_report(temps):
-    """(cabecera, desc, secciones) del informe periódico detallado."""
-    cpu, cores, top_cpu, top_ram, nproc = sample_cpu(1.0)
-    l1, l5, l15 = os.getloadavg()
-    desc = f"IP privada: `{', '.join(host_ips()) or 'sin red'}`"
-
-    secs = [("Equipo", equipo_section())]
-
-    cpu_lines = [f"Modelo: {cpu_model() or 'desconocida'} ({NCPU} núcleos)",
-                 f"Uso total: {cpu:.1f}% · carga {l1:.2f} {l5:.2f} {l15:.2f}"]
-    if 1 < len(cores) <= 12:
-        cpu_lines.append("Por núcleo: " + " ".join(f"{c:.0f}%" for c in cores))
-    if TOP_N:
-        if top_cpu:
-            cpu_lines.append("Top CPU: " + " · ".join(f"{n} {c:.0f}%" for n, c, _ in top_cpu))
-        if top_ram:
-            total = mem_info()["total"]
-            cpu_lines.append("Top RAM: " + " · ".join(
-                f"{n} {fmt_size(r)} ({r * 100 // max(total, 1)}%)" for n, _, r in top_ram))
-    cpu_lines.append(f"{nproc} procesos visibles")
-    secs.append(("CPU y procesos", "\n".join(cpu_lines)))
-
-    secs.append(("Memoria", mem_section()))
-    secs.append(("Discos", disk_section()))
-    secs.append(("Temperaturas", fmt_temps(temps, S.get("temps_prev")) + maxima_line()))
-    red = net_section()
-    if red:
-        secs.append(("Red", red))
-    try:
-        head, lines = docker_section()
-        secs.append(("Docker", head + ("\n" + "\n".join(lines) if lines else "")))
-    except Exception as e:
-        secs.append(("Docker", f"no accesible ({e})"))
-    return f"📊 {HOST} — informe periódico", desc, secs
-
-
 def build_boot(kind, temps=None):
-    """(cabecera, desc, secciones) del mensaje de arranque.
+    """(cabecera, desc, secciones) del resumen: arranque (kind) o periódico (None).
 
     Resumen completo del equipo al arrancar: temperaturas, equipo (uptime,
     distro/kernel, carga, modelo de CPU), memoria, discos y la ficha detallada
     de cada contenedor (estado, imagen, CPU/RAM y reinicios). Con solo este
     mensaje ves si el stack y el resto de contenedores quedaron bien tras un
-    reinicio, sin esperar al informe periódico.
+    reinicio. El informe periódico usa este mismo formato.
     """
     if temps is None:
         temps = read_temps()
@@ -895,7 +832,7 @@ def build_boot(kind, temps=None):
         secs.append(("Docker", head + ("\n" + "\n".join(lines) if lines else "")))
     except Exception as e:
         secs.append(("Docker", f"no accesible ({e})"))
-    return (f"🖥️ {HOST} iniciado ({kind})",
+    return (f"🖥️ {HOST} iniciado ({kind})" if kind else f"🖥️ {HOST} — informe periódico",
             f"IP privada: `{', '.join(host_ips()) or 'sin red'}`", secs)
 
 
@@ -1105,14 +1042,7 @@ def main():
         if now >= next_report:
             next_report = now + report_every
             try:
-                if MESSAGE_FORMAT == "text" or dashboard is None:
-                    send_out(REPORT_CHANNEL, *build_report(temps))
-                else:
-                    report = json.loads(dashboard.payload)
-                    if report.get("metrics"):
-                        send_dashboard_report(report)
-                    else:
-                        send_out(REPORT_CHANNEL, *build_report(temps))
+                send_out(REPORT_CHANNEL, *build_boot(None, temps))
                 S["temps_max"] = {}  # reinicia las máximas del periodo
             except Exception as e:
                 log(f"Error generando el informe: {e}")
