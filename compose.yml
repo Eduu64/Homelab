@@ -175,7 +175,9 @@ services:
     - monitor-docker-metrics:/run/monitor-docker
     healthcheck:
       test: ["CMD", "test", "-S", "/run/monitor-docker/metrics.sock"]
-      interval: 5s
+      interval: 60s
+      start_period: 30s
+      start_interval: 2s
       timeout: 2s
       retries: 6
     mem_limit: 32m
