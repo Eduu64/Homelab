@@ -40,7 +40,7 @@ while IFS= read -r ref; do
  n=$((n + 1))
  python3 -c 'import json,sys; print(json.dumps({"ArtifactName": sys.argv[1], "Error": "No se pudo exportar la imagen"}))' "$ref" > "$work/$n.json"
  # docker save escribe la imagen entera en disco: deja siempre 2 GB libres.
- size=$(docker image inspect "$ref" --format '{{.Size}}')
+ size=$(docker image inspect "$ref" --format '{{.Size}}' 2>/dev/null || echo 0)
  free=$(($(df -Pk "$work" | awk 'NR==2{print $4}') * 1024))
  if [ "$size" -gt "$((free - 2147483648))" ]; then
   python3 -c 'import json,sys; print(json.dumps({"ArtifactName": sys.argv[1], "Error": "Sin espacio en disco para analizarla"}))' "$ref" > "$work/$n.json"
