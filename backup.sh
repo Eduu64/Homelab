@@ -27,7 +27,7 @@ for spec in 'QUIZES docker-compose.yml quizbox /data' 'Drive-PDF docker-compose.
  active=$id
  for mount in "${a[@]:3}"; do
   name="$project-${mount##*/}.tar.gz"
-  docker run --rm --network none --read-only --volumes-from "$id":ro alpine:3.22 tar -czf - -C "$mount" . > "$out/$name"
+  docker run --rm --label homelab.efimero --network none --read-only --volumes-from "$id":ro alpine:3.22 tar -czf - -C "$mount" . > "$out/$name"
   gzip -t "$out/$name"
  done
  docker start "$id" >/dev/null

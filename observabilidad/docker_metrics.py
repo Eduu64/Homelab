@@ -37,7 +37,9 @@ def read_metadata(path):
         payload = json.loads(raw)
     if not match:
         keys = ('Id', 'Names', 'State', 'Status', 'Image')
-        payload = [{key: item.get(key) for key in keys} for item in payload]
+        # Los contenedores de un solo uso (escaneo, copias) no se vigilan: su fin no es una caída.
+        payload = [{key: item.get(key) for key in keys} for item in payload
+                   if 'homelab.efimero' not in (item.get('Labels') or {})]
     elif match[1] == 'json':
         payload = {'RestartCount': payload.get('RestartCount', 0)}
     else:

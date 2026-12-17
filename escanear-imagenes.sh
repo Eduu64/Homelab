@@ -24,11 +24,11 @@ mkdir -p "$work/tmp"
 limits="--memory ${TRIVY_MEMORY:-160m} --memory-swap ${TRIVY_MEMORY:-160m} --cpus 1 --pids-limit 64 --cap-drop ALL --security-opt no-new-privileges:true --read-only -v $work/tmp:/tmp"
 # shellcheck disable=SC2086
 if [ "${1:-}" = --actualizar ]; then
- docker run --rm $limits -v homelab-trivy-cache:/root/.cache "$image" image --skip-version-check --download-db-only --quiet
+ docker run --rm --label homelab.efimero $limits -v homelab-trivy-cache:/root/.cache "$image" image --skip-version-check --download-db-only --quiet
  # Base Java (~1,5 GB): necesaria si alguna imagen incluye .jar.
- docker run --rm $limits -v homelab-trivy-cache:/root/.cache "$image" image --skip-version-check --download-java-db-only --quiet
+ docker run --rm --label homelab.efimero $limits -v homelab-trivy-cache:/root/.cache "$image" image --skip-version-check --download-java-db-only --quiet
 fi
-db_date=$(docker run --rm --network none --entrypoint cat -v homelab-trivy-cache:/c:ro "$image" /c/trivy/db/metadata.json 2>/dev/null || true)
+db_date=$(docker run --rm --label homelab.efimero --network none --entrypoint cat -v homelab-trivy-cache:/c:ro "$image" /c/trivy/db/metadata.json 2>/dev/null || true)
 if [ -z "$db_date" ]; then
  echo "No hay base de vulnerabilidades: ejecuta ./escanear-imagenes.sh --actualizar" >&2
  exit 3
@@ -51,7 +51,7 @@ while IFS= read -r ref; do
  status=0
  # Como el usuario actual: sin capacidades, ni root podría leer el tar (0600)
  # ni escribir en $work/tmp.
- docker run --rm --user "$(id -u):$(id -g)" $limits --network none -v homelab-trivy-cache:/cache:ro \
+ docker run --rm --label homelab.efimero --user "$(id -u):$(id -g)" $limits --network none -v homelab-trivy-cache:/cache:ro \
   -v "$work/image.tar:/scan/image.tar:ro" "$image" image --cache-dir /cache/trivy --quiet --skip-version-check --skip-db-update --skip-java-db-update --offline-scan \
   --scanners vuln --severity "$severity" --ignore-unfixed --format json \
   --cache-backend memory --input /scan/image.tar > "$work/$n.out" 2> "$work/$n.err" || status=$?
