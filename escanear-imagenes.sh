@@ -49,8 +49,10 @@ while IFS= read -r ref; do
  docker save -o "$work/image.tar" "$ref" || continue
  # shellcheck disable=SC2086
  status=0
- docker run --rm $limits --network none -v homelab-trivy-cache:/root/.cache:ro \
-  -v "$work/image.tar:/scan/image.tar:ro" "$image" image --quiet --skip-version-check --skip-db-update --skip-java-db-update --offline-scan \
+ # Como el usuario actual: sin capacidades, ni root podría leer el tar (0600)
+ # ni escribir en $work/tmp.
+ docker run --rm --user "$(id -u):$(id -g)" $limits --network none -v homelab-trivy-cache:/cache:ro \
+  -v "$work/image.tar:/scan/image.tar:ro" "$image" image --cache-dir /cache/trivy --quiet --skip-version-check --skip-db-update --skip-java-db-update --offline-scan \
   --scanners vuln --severity "$severity" --ignore-unfixed --format json \
   --cache-backend memory --input /scan/image.tar > "$work/$n.out" 2> "$work/$n.err" || status=$?
  if [ "$status" != 0 ]; then
@@ -96,4 +98,5 @@ images.sort(key=lambda item: (-item["critical"], -item["high"], item["image"]))
 print(json.dumps({"scanned": time.time(), "dbUpdated": db_updated, "images": images}, separators=(",", ":")))
 PY
 mv seguridad/trivy.tmp seguridad/trivy.json
-printf 'Resumen guardado en %s/seguridad/trivy.json (%s imágenes)\n' "$PWD" "$n"
+failed=$(python3 -c 'import json; print(sum(bool(i["error"]) for i in json.load(open("seguridad/trivy.json"))["images"]))')
+printf 'Resumen guardado en %s/seguridad/trivy.json (%s imágenes, %s sin analizar)\n' "$PWD" "$n" "$failed"
