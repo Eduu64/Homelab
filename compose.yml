@@ -35,15 +35,18 @@ services:
         max-size: 1m
         max-file: '2'
     networks:
-    - auth
-    - seguridad
-    - monitor
-    - quizes
-    - drive
-    - boletines
-    - latex
-    - calculo
-    - lan
+      auth: {}
+      # IP fija: con IP dinámica, lo que arranque antes que CrowdSec puede
+      # quedarse la suya (.2) y CrowdSec no vuelve a levantar tras un reinicio.
+      seguridad:
+        ipv4_address: 10.213.118.3
+      monitor: {}
+      quizes: {}
+      drive: {}
+      boletines: {}
+      latex: {}
+      calculo: {}
+      lan: {}
   calculo:
     image: calculo-intensivo:local
     pull_policy: never
@@ -79,7 +82,10 @@ services:
       options:
         max-size: 1m
         max-file: '2'
-    networks: [auth, seguridad]
+    networks:
+      auth: {}
+      seguridad:
+        ipv4_address: 10.213.118.4
     volumes:
       - ./private-access/totp:/run/secrets/totp:ro
       - ./private-access/crowdsec-bouncer-key:/run/secrets/crowdsec:ro
