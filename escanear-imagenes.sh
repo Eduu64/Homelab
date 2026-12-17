@@ -14,6 +14,7 @@ umask 022
 mkdir -p seguridad
 work=$(mktemp -d /var/tmp/homelab-trivy.XXXXXX)
 trap 'rm -rf "$work"' EXIT
+trap 'exit 130' INT TERM HUP
 docker volume create homelab-trivy-cache >/dev/null
 # Aislamiento: Trivy nunca recibe el socket de Docker. Solo el paso que
 # descarga la base de vulnerabilidades tiene red; el análisis de cada imagen
@@ -38,6 +39,13 @@ while IFS= read -r ref; do
  [ -n "$ref" ] || continue
  n=$((n + 1))
  python3 -c 'import json,sys; print(json.dumps({"ArtifactName": sys.argv[1], "Error": "No se pudo exportar la imagen"}))' "$ref" > "$work/$n.json"
+ # docker save escribe la imagen entera en disco: deja siempre 2 GB libres.
+ size=$(docker image inspect "$ref" --format '{{.Size}}')
+ free=$(($(df -Pk "$work" | awk 'NR==2{print $4}') * 1024))
+ if [ "$size" -gt "$((free - 2147483648))" ]; then
+  python3 -c 'import json,sys; print(json.dumps({"ArtifactName": sys.argv[1], "Error": "Sin espacio en disco para analizarla"}))' "$ref" > "$work/$n.json"
+  continue
+ fi
  docker save -o "$work/image.tar" "$ref" || continue
  # shellcheck disable=SC2086
  status=0
