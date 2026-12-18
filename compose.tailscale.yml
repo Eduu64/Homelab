@@ -1,6 +1,7 @@
 services:
   vpn-relay:
-    image: nginx:stable-alpine
+    image: homelab/nginx-alpine:1
+    build: ./shared-images/nginx
     restart: unless-stopped
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]

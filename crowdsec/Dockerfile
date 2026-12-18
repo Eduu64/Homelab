@@ -5,6 +5,8 @@
 # todos los clientes son de la LAN; la lista propia solo exime el relé VPN.
 ARG CROWDSEC_IMAGE=crowdsecurity/crowdsec:v1.8.3@sha256:37c8e8120838a18e1e27e1cd175764018143121972f3934ae801129fcc3c3c42
 FROM ${CROWDSEC_IMAGE}
+# Parches de seguridad publicados después de la imagen base.
+RUN apk upgrade --no-cache
 RUN cp -a /staging/etc/crowdsec /etc/ \
  && mkdir -p /var/lib/crowdsec && cp -a /staging/var/lib/crowdsec/data /var/lib/crowdsec/ \
  && cscli hub update \

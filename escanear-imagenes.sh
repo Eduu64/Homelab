@@ -6,7 +6,7 @@
 #      ./escanear-imagenes.sh --actualizar  descarga antes la base de vulnerabilidades
 # La única conexión saliente es esa descarga manual (GET a mirror.gcr.io);
 # Trivy nunca envía datos y aquí se desactiva además su comprobación de versión.
-set -eu
+set -euf
 cd "$(dirname "$0")"
 image=${TRIVY_IMAGE:-aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36}
 severity=${TRIVY_SEVERITY:-HIGH,CRITICAL}
@@ -52,12 +52,15 @@ while read -r ref id; do
  docker save -o "$work/image.tar" "$id" || continue
  # shellcheck disable=SC2086
  status=0
+ # El compilador de LaTeX borra los .jar de TeX Live, pero siguen en una capa
+ # inferior y Trivy exigiría la base de Java (1,5 GB) para mirarlos.
+ skip=; case "$ref" in latex-studio-compiler*) skip="--skip-files **/*.jar";; esac
  # Como el usuario actual: sin capacidades, ni root podría leer el tar (0600)
  # ni escribir en $work/tmp.
  docker run --rm --label homelab.efimero --user "$(id -u):$(id -g)" $limits --network none -v homelab-trivy-cache:/cache:ro \
   -v "$work/image.tar:/scan/image.tar:ro" "$image" image --cache-dir /cache/trivy --quiet --skip-version-check --skip-db-update --skip-java-db-update --offline-scan \
   --scanners vuln --severity "$severity" --ignore-unfixed --format json \
-  --cache-backend memory --input /scan/image.tar > "$work/$n.out" 2> "$work/$n.err" || status=$?
+  --cache-backend memory $skip --input /scan/image.tar > "$work/$n.out" 2> "$work/$n.err" || status=$?
  if [ "$status" != 0 ]; then
   python3 - "$ref" "$status" "$work/$n.err" > "$work/$n.json" <<'PY'
 import json, re, sys
