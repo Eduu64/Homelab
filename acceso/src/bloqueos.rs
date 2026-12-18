@@ -179,7 +179,7 @@ impl Blocklist {
 async fn fetch(address: &str, key: &str, startup: bool) -> Result<Value, String> {
     let request = format!(
         "GET /v1/decisions/stream?startup={startup}&scopes=ip,range&origins=crowdsec,cscli,cscli-import HTTP/1.0\r\n\
-         Host: crowdsec\r\nX-Api-Key: {key}\r\nUser-Agent: homelab-acceso\r\n\r\n"
+         Host: crowdsec\r\nX-Api-Key: {key}\r\nUser-Agent: homelab-acceso/v1\r\n\r\n"
     );
     let work = async {
         let mut stream = TcpStream::connect(address)
