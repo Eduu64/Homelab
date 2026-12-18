@@ -16,5 +16,5 @@ jobs:
           done
       - run: docker compose config --quiet
       - run: |
-          cd observabilidad && python3 -m unittest test_seguridad
+          cd observabilidad && python3 -m unittest test_seguridad test_arranque
           cd ../extras && python3 -m unittest test_daily_history

@@ -851,6 +851,7 @@ def poweroff():
 
 
 # ------------------------------------------------- Vigilancia de contenedores
+BOOT_GRACE = 240  # segundos de margen tras encender el equipo
 def check_containers(seen, down, state):
     """Compara con la lectura anterior y manda alertas. Devuelve el nuevo `seen`."""
     try:
@@ -870,9 +871,15 @@ def check_containers(seen, down, state):
         notify(f"✅ {HOST} — Docker vuelve a estar accesible",
                f"{n_run}/{len(cts)} contenedores en marcha", [], color=C_OK)
 
+    # Recién encendido, docker-restart-all reinicia los contenedores uno a uno:
+    # se conserva el "running" anterior y solo se avisa si no vuelven.
+    booting = uptime_secs() < BOOT_GRACE
     for name, info in cts.items():
         st = info["state"]
         prev = seen.get(name)
+        if booting and st != "running" and prev and prev["state"] == "running":
+            cts[name] = prev
+            continue
         if st != "running" and prev and prev["state"] == "running" and name not in down:
             down[name] = {"t": time.time()}
             icon = "🟠" if st == "unhealthy" else "🔴"
