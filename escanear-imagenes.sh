@@ -12,6 +12,8 @@ image=${TRIVY_IMAGE:-aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a88
 severity=${TRIVY_SEVERITY:-HIGH,CRITICAL}
 umask 022
 mkdir -p seguridad
+# Monitor corre sin DAC_READ_SEARCH: la carpeta debe ser legible para verlo en el portal.
+chmod 755 seguridad
 work=$(mktemp -d /var/tmp/homelab-trivy.XXXXXX)
 trap 'rm -rf "$work"' EXIT
 trap 'exit 130' INT TERM HUP
@@ -33,20 +35,21 @@ if [ -z "$db_date" ]; then
  echo "No hay base de vulnerabilidades: ejecuta ./escanear-imagenes.sh --actualizar" >&2
  exit 3
 fi
-docker ps --format '{{.Image}}' | sort -u > "$work/images"
+# Nombre y ID: tras reconstruir una etiqueta, el contenedor conserva la imagen anterior.
+docker ps -q | xargs docker inspect --format '{{.Config.Image}} {{.Image}}' | sort -u > "$work/images"
 n=0
-while IFS= read -r ref; do
+while read -r ref id; do
  [ -n "$ref" ] || continue
  n=$((n + 1))
  python3 -c 'import json,sys; print(json.dumps({"ArtifactName": sys.argv[1], "Error": "No se pudo exportar la imagen"}))' "$ref" > "$work/$n.json"
  # docker save escribe la imagen entera en disco: deja siempre 2 GB libres.
- size=$(docker image inspect "$ref" --format '{{.Size}}' 2>/dev/null || echo 0)
+ size=$(docker image inspect "$id" --format '{{.Size}}' 2>/dev/null || echo 0)
  free=$(($(df -Pk "$work" | awk 'NR==2{print $4}') * 1024))
  if [ "$size" -gt "$((free - 2147483648))" ]; then
   python3 -c 'import json,sys; print(json.dumps({"ArtifactName": sys.argv[1], "Error": "Sin espacio en disco para analizarla"}))' "$ref" > "$work/$n.json"
   continue
  fi
- docker save -o "$work/image.tar" "$ref" || continue
+ docker save -o "$work/image.tar" "$id" || continue
  # shellcheck disable=SC2086
  status=0
  # Como el usuario actual: sin capacidades, ni root podría leer el tar (0600)
